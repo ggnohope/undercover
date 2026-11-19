@@ -14,7 +14,7 @@ from pydantic import SecretStr
 
 load_dotenv(override=True)
 
-BACKEND_URL = "http://localhost:8000"
+BACKEND_URL = os.getenv("BACKEND_URL") or "http://localhost:8000"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
 STEP_LENGTH = 300
@@ -115,13 +115,17 @@ TOOLS = [
 
 
 def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+    """Return the model in MODEL_NAME at the effort in REASONING_EFFORT.
+
+    The default is GPT-6 Luna at low reasoning effort.
+    """
     name = os.getenv("MODEL_NAME")
+    effort = os.getenv("REASONING_EFFORT") or (None if name else "low")
     return ChatOpenAI(
         model=name or DEFAULT_MODEL,
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if name else "low",
+        reasoning_effort=effort,
         max_retries=MAX_RETRIES,
     )
 

@@ -138,7 +138,17 @@ def test_run_on_a_decided_claim(client):
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
+    monkeypatch.delenv("REASONING_EFFORT", raising=False)
     assert main.model().model_name == "openai/gpt-6-luna"
+    assert main.model().reasoning_effort == "low"
     assert main.model().max_retries == 10
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"
+    assert main.model().reasoning_effort is None
+
+
+def test_reasoning_effort(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("MODEL_NAME", "openai/gpt-6-luna")
+    monkeypatch.setenv("REASONING_EFFORT", "high")
+    assert main.model().reasoning_effort == "high"

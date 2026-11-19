@@ -32,6 +32,16 @@ The claims pilot from `docs/PLAN.md` is built. All six phases are done.
 - `npm run reset`: recreate the database with every claim waiting.
 - `npm run check`: every check (Python, TypeScript, end-to-end).
 
+## Settings in `.env`
+
+`.env` is gitignored. A variable already set in the shell wins over `.env`; that is how the e2e tests keep their own database and port.
+
+- `OPENROUTER_API_KEY` (required for `npm run agent`): the OpenRouter key.
+- `MODEL_NAME`: the agent's model. Unset, it is `openai/gpt-6-luna`.
+- `REASONING_EFFORT`: `low`, `medium` or `high`. Unset, it is `low` for the default model and the model's own default for a model in `MODEL_NAME`.
+- `DATABASE_PATH`: the backend's SQLite file. Unset, it is `undercover.db` at the repo root.
+- `BACKEND_URL`: where the agent and the dashboard's `/api` proxy reach the backend. Unset, it is port 8000 on this machine.
+
 ## Not built yet
 
 The agent has not been scored against the handlers' decisions in `data/evals/`; that comes in a later build. The claims manual, sign-in, real payments and messages to customers are out of scope for the pilot.

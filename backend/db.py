@@ -8,6 +8,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
+
+# Variables already set win over .env, so the e2e tests keep their own database.
+load_dotenv()
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
