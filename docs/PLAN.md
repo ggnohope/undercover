@@ -197,7 +197,7 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
 - `dashboard/src/api.ts`: the response types and fetch helpers. Strict types, never `any`.
 - `dashboard/src/format.ts`: money as `$1,250.00`, and labels for statuses, decisions and claim types.
 - `dashboard/src/App.tsx`: the header with the Queue and Instructions links, and the hash routing.
-- `dashboard/src/StatusBadge.tsx`. It uses Sea Green for Decided, Marigold for In progress, Coral for Waiting for sign-off and Cerulean for Waiting, with the text darkened for small type as `docs/BRAND.md` asks.
+- `dashboard/src/Badges.tsx`: the status and decision badges. The status badge uses Sea Green for Decided, Marigold for In progress, Coral for Waiting for sign-off and Cerulean for Waiting, with the text darkened for small type as `docs/BRAND.md` asks.
 - `dashboard/src/QueuePage.tsx`:
   - a count for each status
   - a table of claims: id, customer, type, amount claimed, submitted date, status, decision and payout, with each id linking to its claim
@@ -210,16 +210,16 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
 
 **Success criteria**
 
-- [ ] `npx vitest run --root dashboard` passes, with these tests:
+- [x] `npx vitest run --root dashboard` passes, with these tests:
   - The queue renders the claims, the status counts and the amounts as `$1,150.00`.
   - Each claim id links to `#/claims/<id>`.
   - The queue shows a plain error message when the API fails.
   - The instructions page renders the text.
-- [ ] `npm run check:ts` passes: Prettier, ESLint, tsc, and vitest with coverage of at least 80%.
-- [ ] `npm run e2e` passes: the queue lists 25 claims with the count "Waiting 25", and the instructions page shows the instructions.
-- [ ] Running `npm run e2e` with the dev backend up doesn't change the dev database. `curl http://localhost:8000/api/claims` returns the same statuses before and after.
-- [ ] In the browser with the Playwright MCP server, at http://localhost:5173:
-  - The queue shows the header, the four status counts and 25 rows.
+- [x] `npm run check:ts` passes: Prettier, ESLint, tsc, and vitest with coverage of at least 80%.
+- [x] `npm run e2e` passes: the queue lists 25 claims with their statuses (CLM-1025, which no test changes, shows Waiting), and the instructions page shows the instructions. The count "Waiting 25" is checked in the browser below instead, because the Phase 5 end-to-end tests change some claims while the queue test runs.
+- [x] Running `npm run e2e` with the dev backend up doesn't change the dev database. `curl http://localhost:8000/api/claims` returns the same statuses before and after.
+- [x] In the browser, at http://localhost:5173 (checked with Playwright's bundled Chromium from a script, because the Playwright MCP server needs Google Chrome, which isn't installed):
+  - The queue shows the header, the four status counts ("Waiting 25") and 25 rows.
   - Ids and amounts are in JetBrains Mono, and the text is in Instrument Sans.
   - The page background is `#F0F4F5`, and `#04232E` with dark mode emulated.
   - Clicking Instructions shows the instructions.
