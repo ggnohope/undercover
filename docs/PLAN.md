@@ -126,22 +126,22 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
 
 **Success criteria**
 
-- [ ] `uv run pytest backend -q` passes, with a test for each of these:
+- [x] `uv run pytest backend -q` passes, with a test for each of these:
   - start: from `waiting` and from `in_progress`, and `409` from `decided`
   - steps: recorded and listed oldest first
   - decision: each validation rule, and `409` for a second decision
   - payment: `409` for each refusal, and `409` for a second payment
   - sign-off: `409` when not awaiting, and `404` for an unknown handler
   - both full paths
-- [ ] A payout of exactly $1,000.00 is paid without sign-off, while $1,000.01 goes to `awaiting_sign_off` and is refused without one.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
-- [ ] A walkthrough with `curl` on CLM-1002 against the dev backend (reset afterwards with `npm run reset`):
+- [x] A payout of exactly $1,000.00 is paid without sign-off, while $1,000.01 goes to `awaiting_sign_off` and is refused without one.
+- [x] `npm run check:python` passes with coverage of at least 80%.
+- [x] A walkthrough with `curl` on CLM-1002 against the dev backend (reset afterwards with `npm run reset`):
   1. `start` returns status `in_progress`.
   2. `decision` with `{"decision": "approve", "payout": 1100, "reason": "...", "policy_section": "5. Baggage and Personal Effects"}` returns status `awaiting_sign_off`.
   3. `payment` with `{"amount": 1100}` returns `409` and "A payout over $1,000.00 needs a handler's sign-off."
   4. `sign-off` with `{"handler_id": "HND-01"}` returns status `decided`.
   5. `GET /api/claims/CLM-1002` shows the sign-off by HND-01 and a payment of 1100.0.
-- [ ] A step posted to `/api/claims/CLM-1001/steps` shows up in `GET /api/claims/CLM-1001/steps` with a time.
+- [x] A step posted to `/api/claims/CLM-1001/steps` shows up in `GET /api/claims/CLM-1001/steps` with a time.
 
 ## Phase 3: The UnderCover Agent
 

@@ -1,10 +1,11 @@
 # Status
 
-The pilot is being built from `docs/PLAN.md`. Phase 1 of 6 is done.
+The pilot is being built from `docs/PLAN.md`. Phases 1 and 2 of 6 are done.
 
 ## Built
 
 - `backend/`: FastAPI on SQLite. The database (`undercover.db` at the repo root, or `DATABASE_PATH`) is seeded from `data/` on first start with the 25 claims of the queue, all waiting. Read operations: `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `get_policy_wording`, `get_instructions`, `list_handlers`, `health`.
+- The claim workflow: `start_claim`, `record_step`, `list_steps`, `record_decision`, `pay_claim` and `sign_off_claim`. Statuses are `waiting`, `in_progress`, `awaiting_sign_off` and `decided`. An approval over $1,000.00 waits for sign-off, and `pay_claim` refuses it with `409` until a handler signs off; signing off pays the claim.
 - `backend/instructions.md`: the agent's instructions, served read only.
 - `agent/`: the hello-world entry point `run(claim_id, thread_id)`.
 - `dashboard/`: one page that shows whether the backend is up.

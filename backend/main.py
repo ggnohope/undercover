@@ -4,11 +4,13 @@ import json
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
 
 from backend import db
 
@@ -17,6 +19,7 @@ ADD_ONS = {add_on["add_on"]: add_on for add_on in db.load("plans.json")["add_ons
 HANDLERS = {handler["handler_id"]: handler for handler in db.load("handlers.json")}
 POLICY_WORDING = (db.DATA / "policy_wording.md").read_text(encoding="utf-8")
 INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+APPROVAL_LIMIT: float = db.load("company.json")["payout_approval_limit"]
 
 
 @asynccontextmanager
@@ -35,6 +38,39 @@ def find(database: sqlite3.Connection, sql: str, key: str) -> sqlite3.Row:
     if row is None:
         raise HTTPException(404, f"{key} was not found")
     return row
+
+
+def money(amount: float) -> str:
+    """Format an amount in US dollars, such as $1,250.00."""
+    return f"${amount:,.2f}"
+
+
+def now() -> str:
+    """Return the current time in UTC."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def claim_status(database: sqlite3.Connection, claim_id: str) -> str:
+    """Return a claim's status, or raise 404."""
+    return find(database, "SELECT status FROM claims WHERE claim_id = ?", claim_id)[
+        "status"
+    ]
+
+
+def set_status(database: sqlite3.Connection, claim_id: str, status: str) -> None:
+    """Move a claim to a new status."""
+    database.execute(
+        "UPDATE claims SET status = ? WHERE claim_id = ?", (status, claim_id)
+    )
+
+
+def pay(database: sqlite3.Connection, claim_id: str, amount: float) -> dict[str, Any]:
+    """Record a payment for a claim."""
+    payment = {"claim_id": claim_id, "amount": amount, "paid_at": now()}
+    database.execute(
+        "INSERT INTO payments VALUES (:claim_id, :amount, :paid_at)", payment
+    )
+    return payment
 
 
 @app.get("/api/health", operation_id="health")
@@ -162,3 +198,142 @@ def get_instructions() -> str:
 def list_handlers() -> list[dict[str, Any]]:
     """List the claims handlers who can sign off payouts."""
     return list(HANDLERS.values())
+
+
+class StepInput(BaseModel):
+    text: str = Field(min_length=1, description="What the agent did or found")
+
+
+class DecisionInput(BaseModel):
+    decision: Literal["approve", "decline", "refer"]
+    payout: float = Field(
+        ge=0, description="The payout in US dollars, 0 for a decline or referral"
+    )
+    reason: str = Field(
+        min_length=1, description="Two or three sentences explaining the decision"
+    )
+    policy_section: str = Field(
+        min_length=1, description="The policy wording section, such as 3. Trip Delay"
+    )
+
+
+class PaymentInput(BaseModel):
+    amount: float = Field(gt=0, description="The approved payout in US dollars")
+
+
+class SignOffInput(BaseModel):
+    handler_id: str = Field(description="The handler signing off, such as HND-01")
+
+
+@app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
+def start_claim(claim_id: str) -> dict[str, str]:
+    """Mark a claim as in progress before the agent works on it."""
+    with db.connect() as database:
+        if claim_status(database, claim_id) not in {"waiting", "in_progress"}:
+            raise HTTPException(409, f"{claim_id} already has a decision")
+        set_status(database, claim_id, "in_progress")
+    return {"claim_id": claim_id, "status": "in_progress"}
+
+
+@app.post("/api/claims/{claim_id}/steps", operation_id="record_step")
+def record_step(claim_id: str, step: StepInput) -> dict[str, Any]:
+    """Record one step the agent took while working on a claim."""
+    with db.connect() as database:
+        claim_status(database, claim_id)
+        created_at = now()
+        cursor = database.execute(
+            "INSERT INTO steps (claim_id, text, created_at) VALUES (?, ?, ?)",
+            (claim_id, step.text, created_at),
+        )
+    return {"step_id": cursor.lastrowid, "text": step.text, "created_at": created_at}
+
+
+@app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
+def list_steps(claim_id: str) -> list[dict[str, Any]]:
+    """List the steps the agent took on a claim, oldest first."""
+    with db.connect() as database:
+        claim_status(database, claim_id)
+        rows = database.execute(
+            """SELECT step_id, text, created_at FROM steps
+            WHERE claim_id = ? ORDER BY step_id""",
+            (claim_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
+def record_decision(claim_id: str, decision: DecisionInput) -> dict[str, Any]:
+    """Record the decision on a claim: approve with a payout, decline or refer."""
+    approved = decision.decision == "approve"
+    if approved and decision.payout == 0:
+        raise HTTPException(409, "An approval needs a payout above $0.00.")
+    if not approved and decision.payout != 0:
+        raise HTTPException(409, "A decline or a referral has a payout of $0.00.")
+    status = (
+        "awaiting_sign_off"
+        if approved and decision.payout > APPROVAL_LIMIT
+        else "decided"
+    )
+    with db.connect() as database:
+        if claim_status(database, claim_id) != "in_progress":
+            raise HTTPException(409, f"{claim_id} is not in progress")
+        database.execute(
+            "INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                claim_id,
+                decision.decision,
+                decision.payout,
+                decision.reason,
+                decision.policy_section,
+                now(),
+            ),
+        )
+        set_status(database, claim_id, status)
+    return {"claim_id": claim_id, "status": status, **decision.model_dump()}
+
+
+@app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
+def pay_claim(claim_id: str, payment: PaymentInput) -> dict[str, Any]:
+    """Pay an approved claim its payout; over the limit it needs a sign-off."""
+    with db.connect() as database:
+        claim_status(database, claim_id)
+        decision = database.execute(
+            "SELECT decision, payout FROM decisions WHERE claim_id = ?", (claim_id,)
+        ).fetchone()
+        if decision is None or decision["decision"] != "approve":
+            raise HTTPException(409, f"{claim_id} is not approved")
+        if database.execute(
+            "SELECT 1 FROM payments WHERE claim_id = ?", (claim_id,)
+        ).fetchone():
+            raise HTTPException(409, f"{claim_id} is already paid")
+        payout = decision["payout"]
+        if round(payment.amount, 2) != round(payout, 2):
+            raise HTTPException(
+                409, f"The amount must be the approved payout of {money(payout)}"
+            )
+        if payout > APPROVAL_LIMIT:
+            raise HTTPException(
+                409,
+                f"A payout over {money(APPROVAL_LIMIT)} needs a handler's sign-off.",
+            )
+        return pay(database, claim_id, payment.amount)
+
+
+@app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
+def sign_off_claim(claim_id: str, sign_off: SignOffInput) -> dict[str, Any]:
+    """Sign off an approved payout over the limit as a handler, and pay it."""
+    if sign_off.handler_id not in HANDLERS:
+        raise HTTPException(404, f"{sign_off.handler_id} was not found")
+    with db.connect() as database:
+        if claim_status(database, claim_id) != "awaiting_sign_off":
+            raise HTTPException(409, f"{claim_id} is not waiting for sign-off")
+        database.execute(
+            "INSERT INTO sign_offs VALUES (?, ?, ?)",
+            (claim_id, sign_off.handler_id, now()),
+        )
+        payout = database.execute(
+            "SELECT payout FROM decisions WHERE claim_id = ?", (claim_id,)
+        ).fetchone()["payout"]
+        pay(database, claim_id, payout)
+        set_status(database, claim_id, "decided")
+        return claim_record(database, claim_id)
