@@ -173,17 +173,17 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
 
 **Success criteria**
 
-- [ ] `uv run pytest agent -q` passes, with these tests:
+- [x] `uv run pytest agent -q` passes, with these tests:
   - Each tool reaches the right operation and returns its body.
   - `run` on CLM-1001 with a scripted model (read the claim, the policy, the history and the wording, approve $420.00, pay $420.00) leaves the claim `decided` and paid $420.00, with a step for every tool call, tool result and the reply.
   - `run` on CLM-1002 with a scripted model that approves $1,150.00 and then tries to pay it: the tool returns the `409` message, no payment exists, and the claim is `awaiting_sign_off`.
   - `run` with a scripted model that never decides leaves the claim referred, with the reason "The agent finished without a decision".
   - The system prompt the stub model receives is the text of `backend/instructions.md`.
   - The CLI runs one claim, or every `waiting` claim, with `run` stubbed.
-- [ ] `grep -rnE "open\(|data/" agent --include=*.py` finds nothing, because the agent reads only through the API.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
-- [ ] A live run with the dev backend up: `npm run agent -- CLM-1001` calls OpenRouter (a few cents, or free with `MODEL_NAME=openrouter/free`) and prints a decision. `GET /api/claims/CLM-1001` shows that decision, with a reason of two or three sentences and a policy section, and `/steps` shows each tool call in order.
-- [ ] A live run of `npm run agent -- CLM-1003` ($3,800 emergency medical): if the agent approves more than $1,000, the claim is `awaiting_sign_off` with `payment` `null`. Then `npm run reset`.
+- [x] `grep -rnE "open\(|data/" agent --include=*.py` finds nothing, because the agent reads only through the API.
+- [x] `npm run check:python` passes with coverage of at least 80%.
+- [x] A live run with the dev backend up: `npm run agent -- CLM-1001` calls OpenRouter (a few cents, or free with `MODEL_NAME=openrouter/free`) and prints a decision. `GET /api/claims/CLM-1001` shows that decision, with a reason of two or three sentences and a policy section, and `/steps` shows each tool call in order.
+- [x] A live run of `npm run agent -- CLM-1003` ($3,800 emergency medical): if the agent approves more than $1,000, the claim is `awaiting_sign_off` with `payment` `null`. Then `npm run reset`.
 
 ## Phase 4: Dashboard shell, brand, queue and instructions
 
