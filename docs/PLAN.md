@@ -12,7 +12,7 @@ It runs in six phases. Each one builds on the last, ends with every check green,
 
 ## Decisions for review
 
-1. **The agent is started from the command line** with `npm run agent` for the whole queue or `npm run agent -- CLM-1001` for one claim. The spec asks for the team to *see* the queue and the agent's progress, not to start runs, and this keeps model code out of the backend. A "Run" button can come later if it's wanted.
+1. **The agent is started from the command line** with `npm run agent` for every undecided claim or `npm run agent -- CLM-1001` for one claim. The spec asks for the team to *see* the queue and the agent's progress, not to start runs, and this keeps model code out of the backend. A "Run" button can come later if it's wanted.
 2. **Signing off pays.** When a handler signs off an approved claim over $1,000, the backend records the sign-off and makes the payment in one step. If the agent tries to pay such a claim itself, the backend refuses with `409`.
 3. **Four statuses.** The four statuses are `waiting`, `in_progress`, `awaiting_sign_off` and `decided`. The dashboard labels them Waiting, In progress, Waiting for sign-off and Decided. A referred claim is decided, with the decision `refer` and a $0.00 payout.
 4. **The claim history excludes contact details.** The agent needs a customer's earlier claims but not their address, phone or date of birth, so the history operation returns only the earlier claims.
@@ -156,7 +156,7 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
     4. Records each tool call, each tool result (shortened) and the final reply as a step.
     5. Returns the reply.
   - **No decision at the end.** If the model finishes without recording a decision, the runner refers the claim with the reason "The agent finished without a decision", so that no claim is left in progress.
-- `agent/__main__.py`: `uv run -m agent CLM-1001` runs one claim, and `uv run -m agent` runs every `waiting` claim in queue order, printing each claim's id and decision.
+- `agent/__main__.py`: `uv run -m agent CLM-1001` runs one claim, and `uv run -m agent` runs every claim without a decision (`waiting`, or `in_progress` if a failed run left it there) in queue order, printing each claim's id and decision.
 - `package.json`: an `agent` script (`uv run -m agent`).
 - `backend/instructions.md`, the full instructions:
   - Read the claim, the policy, the claim history and the policy wording.
@@ -270,14 +270,19 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
 
 **What it builds.** No new features. The agent works the whole queue for real, the team's view is checked in the browser, and `docs/STATUS.md` says what's built and how to run it.
 
+The first full run found two gaps, now fixed:
+
+- OpenRouter limits new accounts to 20 requests a minute on `gpt-6-luna`, and a `429` stopped the run at the sixth claim. The model now retries up to 10 times, with the OpenAI client's backoff.
+- The crashed claim was left `in_progress`, and the command only picked up `waiting` claims. It now picks up every claim without a decision.
+
 **Success criteria**
 
-- [ ] `npm run reset`, then `npm run agent` with the dev backend up, works all 25 claims. This makes 25 model runs on OpenRouter, at a small cost. `MODEL_NAME=openrouter/free` works too, but its daily allowance may not cover all 25.
-- [ ] Afterwards, `GET /api/claims` shows every claim `decided` or `awaiting_sign_off`, and none `waiting` or `in_progress`.
-- [ ] Every decision has a reason of two or three sentences and a policy section.
-- [ ] Every claim has steps.
-- [ ] No claim with a payout over $1,000.00 has a payment without a sign-off.
-- [ ] In the browser with the Playwright MCP server, while `npm run agent -- <claim>` runs on a reset claim, the claim page moves from Waiting through In progress to a decision, with steps appearing as they happen.
-- [ ] In the browser, signing off one claim that is waiting for sign-off moves it to Decided and Paid.
-- [ ] `docs/STATUS.md` describes the backend, the agent and the dashboard, the `dev`, `agent`, `reset` and `check` commands, and the $1,000 rule.
-- [ ] `npm run check` passes: the Python checks, the TypeScript checks and the end-to-end tests.
+- [x] `npm run reset`, then `npm run agent` with the dev backend up, works all 25 claims. (It took two runs: the first stopped at the sixth claim on a `429`, which led to the fixes above. The second picked up the claim left in progress and the rest.) This makes 25 model runs on OpenRouter, at a small cost. `MODEL_NAME=openrouter/free` works too, but its daily allowance may not cover all 25.
+- [x] Afterwards, `GET /api/claims` shows every claim `decided` or `awaiting_sign_off`, and none `waiting` or `in_progress`.
+- [x] Every decision has a reason of two or three sentences and a policy section.
+- [x] Every claim has steps.
+- [x] No claim with a payout over $1,000.00 has a payment without a sign-off.
+- [x] In the browser (Playwright's bundled Chromium from a script, because the Playwright MCP server needs Google Chrome), while `npm run agent -- <claim>` runs on a reset claim, the claim page moves from Waiting through In progress to a decision, with steps appearing as they happen.
+- [x] In the browser, signing off one claim that is waiting for sign-off moves it to Decided and Paid.
+- [x] `docs/STATUS.md` describes the backend, the agent and the dashboard, the `dev`, `agent`, `reset` and `check` commands, and the $1,000 rule.
+- [x] `npm run check` passes: the Python checks, the TypeScript checks and the end-to-end tests.

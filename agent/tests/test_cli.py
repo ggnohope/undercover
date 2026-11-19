@@ -25,7 +25,7 @@ def test_one_claim(client, monkeypatch, capsys):
     )
 
 
-def test_every_waiting_claim(client, monkeypatch, capsys):
+def test_every_undecided_claim(client, monkeypatch, capsys):
     ran = []
     monkeypatch.setattr(
         cli,
@@ -35,6 +35,7 @@ def test_every_waiting_claim(client, monkeypatch, capsys):
         ),
     )
     fake_run("CLM-1001", "thread-1")
+    main.request("POST", "/api/claims/CLM-1002/start")
     cli.main([])
     assert ran == [f"CLM-{number}" for number in range(1002, 1026)]
     assert "CLM-1025: decline $0.00 (decided)" in capsys.readouterr().out
