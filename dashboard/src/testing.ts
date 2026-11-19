@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { QueueClaim } from "./api";
+import type { Claim, Policy, QueueClaim } from "./api";
 
 export type Routes = Record<string, unknown>;
 
@@ -9,7 +9,9 @@ export function stubApi(routes: Routes) {
     if (!(key in routes)) {
       return Promise.resolve(new Response("Not found", { status: 404 }));
     }
-    const body = routes[key];
+    const route = routes[key];
+    const body =
+      typeof route === "function" ? (route as () => unknown)() : route;
     return Promise.resolve(
       typeof body === "string" ? new Response(body) : Response.json(body),
     );
@@ -53,3 +55,89 @@ export const queueClaims: QueueClaim[] = [
     payout: null,
   },
 ];
+
+export const claim: Claim = {
+  claim_id: "CLM-1002",
+  policy_id: "POL-2002",
+  customer_id: "CUS-3002",
+  customer_name: "Tom Becker",
+  claim_type: "baggage",
+  submitted_on: "2026-07-20",
+  incident_date: "2026-07-12",
+  incident_location: "Barcelona, Spain",
+  summary: "Suitcase stolen from a hotel lobby",
+  story: "My suitcase was taken from the hotel lobby while I checked in.",
+  items: [
+    { description: "Suitcase", category: "luggage", amount: 400 },
+    { description: "Jacket", category: "clothing", amount: 750 },
+  ],
+  amount_claimed: 1150,
+  documents: [
+    {
+      name: "Police report",
+      type: "police_report",
+      content: "Theft of a suitcase reported on July 12, 2026.",
+    },
+  ],
+  status: "waiting",
+  decision: null,
+  sign_off: null,
+  payment: null,
+};
+
+export const awaitingClaim: Claim = {
+  ...claim,
+  status: "awaiting_sign_off",
+  decision: {
+    decision: "approve",
+    payout: 1100,
+    reason: "The theft is covered. The deductible of $50.00 is taken off.",
+    policy_section: "5. Baggage and Personal Effects",
+    decided_at: "2026-11-19T06:00:00+00:00",
+  },
+};
+
+export const paidClaim: Claim = {
+  ...awaitingClaim,
+  status: "decided",
+  sign_off: {
+    handler_id: "HND-02",
+    handler_name: "Marcus Oyelaran",
+    signed_off_at: "2026-11-19T07:00:00+00:00",
+  },
+  payment: { amount: 1100, paid_at: "2026-11-19T07:00:00+00:00" },
+};
+
+export const policy: Policy = {
+  policy_id: "POL-2002",
+  plan: "premium",
+  purchased_on: "2026-05-01",
+  trip: {
+    destination: "Barcelona, Spain",
+    departs_on: "2026-07-10",
+    returns_on: "2026-07-20",
+    trip_cost: 2400,
+  },
+  travelers: ["Tom Becker", "Lena Becker"],
+  plan_details: { name: "UnderCover Premium" },
+  add_on_details: [{ add_on: "electronics_plus", name: "Electronics Plus" }],
+};
+
+export const handlers = [
+  {
+    handler_id: "HND-01",
+    name: "Dana Whitfield",
+    role: "Senior Claims Handler",
+  },
+  { handler_id: "HND-02", name: "Marcus Oyelaran", role: "Claims Handler" },
+];
+
+export function claimRoutes(current: Claim): Routes {
+  return {
+    [`/api/claims/${current.claim_id}`]: current,
+    [`/api/claims/${current.claim_id}/steps`]: [],
+    "/api/policies/POL-2002": policy,
+    "/api/customers/CUS-3002/claim-history": [],
+    "/api/handlers": handlers,
+  };
+}

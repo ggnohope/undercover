@@ -236,3 +236,128 @@ td.number {
   white-space: pre-wrap;
   font-family: var(--sans);
 }
+
+.claim-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.claim-title h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.claim-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .claim-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+tfoot th,
+tfoot td {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.document + .document {
+  margin-top: 16px;
+}
+
+.document p {
+  margin: 4px 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.decision-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.payout {
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.paid {
+  color: var(--sea-green-text);
+  font-weight: 600;
+}
+
+.sign-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+select,
+button {
+  font: inherit;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+select {
+  border: 1px solid var(--muted);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+button {
+  border: 0;
+  background: var(--sea-green);
+  color: var(--midnight);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.steps li + li {
+  margin-top: 10px;
+}
+
+.step-text {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

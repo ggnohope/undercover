@@ -240,28 +240,29 @@ The agent's tools are `get_claim`, `get_policy`, `get_claim_history`, `get_polic
   - the steps
   - the sign-off, when the claim is waiting for one
 
-  It refreshes the claim and its steps every 2 seconds until the claim is decided.
+  It refreshes the claim and its steps every 2 seconds while the page is open. (The plan first said "until the claim is decided", but the payment and the agent's last steps arrive after the decision is recorded, so polling has to continue.)
 - `dashboard/src/DecisionPanel.tsx`:
   - the decision, the payout, the reason and the policy section
   - "Paid $X on <date>" or "Not paid"
   - "Signed off by <handler>" when there is a sign-off
+- `dashboard/src/PolicyPanel.tsx`: the policy and the earlier claims, loaded once the claim is known.
 - `dashboard/src/StepList.tsx`: numbered steps with their times.
 - `dashboard/src/SignOffPanel.tsx`: a handler picker and a "Sign off and pay $1,150.00" button, shown only for `awaiting_sign_off`.
 - Tests: vitest tests for each component, and `e2e/claim.spec.ts`, which stands in for the agent by calling the API directly.
 
 **Success criteria**
 
-- [ ] `npx vitest run --root dashboard` passes, with these tests:
+- [x] `npx vitest run --root dashboard` passes, with these tests:
   - Every section renders.
   - The sign-off panel shows only when the claim is waiting for sign-off.
   - Signing off sends the chosen handler and shows the claim as decided and paid.
   - With fake timers, a new step appears on the next refresh.
-- [ ] `npm run check:ts` passes with coverage of at least 80%.
-- [ ] `npm run e2e` passes these tests:
+- [x] `npm run check:ts` passes with coverage of at least 80%.
+- [x] `npm run e2e` passes these tests:
   - **Live steps.** CLM-1004 is started and gets two steps through the API. The page shows "In progress" and both steps. A third step appears without a reload.
   - **A decision.** A decision recorded through the API shows on the page as Decided, with the payout, the reason and the policy section.
   - **Sign-off.** CLM-1002 is approved for $1,150.00 through the API. The page shows "Waiting for sign-off", and paying through the API returns `409`. Signing off as Dana Whitfield in the page shows Decided, "Paid $1,150.00" and "Signed off by Dana Whitfield".
-- [ ] In the browser with the Playwright MCP server:
+- [x] In the browser (checked with Playwright's bundled Chromium from a script, because the Playwright MCP server needs Google Chrome):
   - A claim page from the queue shows the story, the items with their total, the documents, the policy and the earlier claims.
   - With dark mode emulated, the panels are black on `#04232E`.
 

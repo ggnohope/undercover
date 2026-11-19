@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { queueClaims, stubApi } from "./testing";
+import { claim, claimRoutes, queueClaims, stubApi } from "./testing";
 
 afterEach(() => {
   cleanup();
@@ -39,4 +39,16 @@ it("moves between pages with the links", async () => {
   expect(await screen.findByText("Decide claims.")).toBeDefined();
   navigate("#/");
   expect(screen.getByRole("heading", { name: "Claims queue" })).toBeDefined();
+});
+
+it("opens a claim from its route", async () => {
+  stubApi(claimRoutes(claim));
+  window.location.hash = "#/claims/CLM-1002";
+  render(<App />);
+  expect(
+    await screen.findByRole("heading", { name: "CLM-1002" }),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "Queue" }).getAttribute("aria-current"),
+  ).toBeNull();
 });

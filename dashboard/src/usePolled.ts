@@ -1,38 +1,43 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export interface Polled<T> {
   data: T | undefined;
   failed: boolean;
+  refresh: () => void;
 }
 
 export function usePolled<T>(
   load: () => Promise<T>,
   everyMs: number | null,
 ): Polled<T> {
-  const [polled, setPolled] = useState<Polled<T>>({
+  const [state, setState] = useState<{ data: T | undefined; failed: boolean }>({
     data: undefined,
     failed: false,
   });
+  const [version, setVersion] = useState(0);
+  const refresh = useCallback(() => {
+    setVersion((previous) => previous + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
-    const refresh = () => {
+    const reload = () => {
       load().then(
         (data) => {
-          if (active) setPolled({ data, failed: false });
+          if (active) setState({ data, failed: false });
         },
         () => {
-          if (active) setPolled((previous) => ({ ...previous, failed: true }));
+          if (active) setState((previous) => ({ ...previous, failed: true }));
         },
       );
     };
-    refresh();
-    const timer = everyMs === null ? undefined : setInterval(refresh, everyMs);
+    reload();
+    const timer = everyMs === null ? undefined : setInterval(reload, everyMs);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [load, everyMs]);
+  }, [load, everyMs, version]);
 
-  return polled;
+  return { ...state, refresh };
 }

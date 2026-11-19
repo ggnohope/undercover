@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ClaimPage } from "./ClaimPage";
 import { InstructionsPage } from "./InstructionsPage";
 import { QueuePage } from "./QueuePage";
 
@@ -19,6 +20,7 @@ function useHash(): string {
 export function App() {
   const hash = useHash();
   const onInstructions = hash === "#/instructions";
+  const claimId = /^#\/claims\/(.+)$/.exec(hash)?.[1];
 
   return (
     <>
@@ -26,7 +28,10 @@ export function App() {
         <p className="brand">UnderCover</p>
         <span className="tagline">Claims pilot</span>
         <nav className="nav" aria-label="Main">
-          <a href="#/" aria-current={onInstructions ? undefined : "page"}>
+          <a
+            href="#/"
+            aria-current={claimId || onInstructions ? undefined : "page"}
+          >
             Queue
           </a>
           <a
@@ -38,7 +43,9 @@ export function App() {
         </nav>
       </header>
       <main className="page">
-        {onInstructions ? <InstructionsPage /> : <QueuePage />}
+        {claimId && <ClaimPage key={claimId} claimId={claimId} />}
+        {onInstructions && <InstructionsPage />}
+        {!claimId && !onInstructions && <QueuePage />}
       </main>
     </>
   );
