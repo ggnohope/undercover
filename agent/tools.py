@@ -13,12 +13,11 @@ from typing import Annotated, Any, Literal
 from langchain.agents.middleware import ToolCallRequest, ToolErrorMiddleware
 from langchain.tools import ToolRuntime
 from langchain_core.tools import tool
-from pydantic import BaseModel, WithJsonSchema
+from pydantic import WithJsonSchema
 
 from agent.api import Backend, BackendError
 
 Document = Literal["policy_wording", "claims_manual"]
-TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 # The model sends a JSON number; the tool gets an exact decimal.
 Money = Annotated[Decimal, WithJsonSchema({"type": "number"})]
 
@@ -52,11 +51,6 @@ class QueueContext:
     # LangChain runs the tool calls of one reply in parallel, but claims are
     # worked one at a time, to stay within the model provider's rate limits.
     lock: LockType = field(default_factory=threading.Lock)
-
-
-class Todo(BaseModel):
-    content: str
-    status: TodoStatus
 
 
 def text(data: Any) -> str:
@@ -187,22 +181,13 @@ def list_waiting_claims(runtime: ToolRuntime[QueueContext]) -> str:
 
 
 @tool
-def write_todos(todos: list[Todo], runtime: ToolRuntime[QueueContext]) -> str:
-    """Write the run's to-do list, replacing the one before. Each item has its
-    content and a status: to_do, in_progress, done or left_for_handler."""
+def plan_run(claim_ids: list[str], runtime: ToolRuntime[QueueContext]) -> str:
+    """Put the waiting claims you will work on the run's to-do list, in the order
+    you will work them. Each item follows its claim, so the list keeps itself up
+    to date. A run is planned once."""
     context = runtime.context
-    context.api.write_todos(context.run_id, [todo.model_dump() for todo in todos])
-    return f"Saved {len(todos)} items."
-
-
-@tool
-def update_todo(
-    number: int, status: TodoStatus, runtime: ToolRuntime[QueueContext]
-) -> str:
-    """Set the status of one item on the run's to-do list, by its number."""
-    context = runtime.context
-    context.api.update_todo(context.run_id, number, status)
-    return f"Item {number} is {status}."
+    context.api.plan_run(context.run_id, claim_ids)
+    return f"Planned {len(claim_ids)} claims."
 
 
 @tool
@@ -221,4 +206,4 @@ def finish_run(summary: str, runtime: ToolRuntime[QueueContext]) -> str:
     return "Finished."
 
 
-QUEUE_TOOLS = [list_waiting_claims, write_todos, update_todo, work_claim, finish_run]
+QUEUE_TOOLS = [list_waiting_claims, plan_run, work_claim, finish_run]

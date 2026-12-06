@@ -1,8 +1,9 @@
 """The shapes of the API's requests and responses."""
 
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.claims import ClaimStatus, DecisionKind, ReleaseOutcome
 from backend.money import Money
@@ -20,6 +21,11 @@ class ReadInput(BaseModel):
     number: str = Field(description="The section's number, such as 7")
 
 
+# A sentence ends at a full stop, question mark or exclamation mark before a
+# space or the end, so the point in an amount such as $1,250.00 does not count.
+SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+
+
 class DecisionInput(BaseModel):
     decision: DecisionKind
     payout: Money = Field(
@@ -31,6 +37,15 @@ class DecisionInput(BaseModel):
     policy_section: str = Field(
         min_length=1, description="The policy wording section, such as 3. Trip Delay"
     )
+
+    @field_validator("reason")
+    @classmethod
+    def two_or_three_sentences(cls, reason: str) -> str:
+        sentences = len(SENTENCE_END.findall(reason.strip()))
+        if sentences not in (2, 3):
+            counted = "1 sentence" if sentences == 1 else f"{sentences} sentences"
+            raise ValueError(f"The reason has {counted}; it needs two or three.")
+        return reason
 
 
 class PaymentInput(BaseModel):
@@ -49,17 +64,10 @@ class RunInput(BaseModel):
     cap: int = Field(ge=1, description="The most claims the run may work")
 
 
-class TodoInput(BaseModel):
-    content: str = Field(min_length=1, description="What there is to do")
-    status: TodoStatus
-
-
-class TodosInput(BaseModel):
-    todos: list[TodoInput] = Field(description="The whole to-do list, in order")
-
-
-class TodoStatusInput(BaseModel):
-    status: TodoStatus
+class PlanInput(BaseModel):
+    claim_ids: list[str] = Field(
+        description="The waiting claims the run will work, in the order it will"
+    )
 
 
 class FinishInput(BaseModel):

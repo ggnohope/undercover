@@ -50,7 +50,7 @@ def test_a_released_claim_is_decided_as_usual(client):
         json={
             "decision": "approve",
             "payout": 420,
-            "reason": "Covered.",
+            "reason": "Covered. The delay was long enough.",
             "policy_section": "3. Trip Delay",
         },
     )

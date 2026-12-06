@@ -177,34 +177,28 @@ def finish_run(
 
 
 def todos(connection: Connection, run_id: int) -> list[Row]:
+    """Return a run's to-do list, each item with where its claim stands."""
     return connection.execute(
-        "SELECT number, content, status FROM todos WHERE run_id = ? ORDER BY number",
+        """SELECT t.number, t.content, c.status, c.failures, d.decision
+        FROM todos t
+        JOIN claims c USING (claim_id)
+        LEFT JOIN decisions d USING (claim_id)
+        WHERE t.run_id = ? ORDER BY t.number""",
         (run_id,),
     ).fetchall()
 
 
-def replace_todos(
-    connection: Connection, run_id: int, todos: list[dict[str, Any]]
+def insert_todos(
+    connection: Connection, run_id: int, todos: list[tuple[str, str]]
 ) -> None:
-    connection.execute("DELETE FROM todos WHERE run_id = ?", (run_id,))
+    """Save a run's to-do list, each item as its claim and its content."""
     connection.executemany(
-        "INSERT INTO todos VALUES (?, ?, ?, ?)",
+        "INSERT INTO todos (run_id, number, claim_id, content) VALUES (?, ?, ?, ?)",
         [
-            (run_id, number, todo["content"], todo["status"])
-            for number, todo in enumerate(todos, start=1)
+            (run_id, number, claim_id, content)
+            for number, (claim_id, content) in enumerate(todos, start=1)
         ],
     )
-
-
-def set_todo_status(
-    connection: Connection, run_id: int, number: int, status: str
-) -> bool:
-    """Set one to-do item's status, and say whether the item exists."""
-    cursor = connection.execute(
-        "UPDATE todos SET status = ? WHERE run_id = ? AND number = ?",
-        (status, run_id, number),
-    )
-    return cursor.rowcount == 1
 
 
 def run_claim_ids(connection: Connection, run_id: int) -> list[str]:

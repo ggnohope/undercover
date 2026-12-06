@@ -87,6 +87,15 @@ def test_a_harness_database_made_before_migrations_is_recognized(tmp_path, monke
     connection.executescript(
         (db.MIGRATIONS / "0002_harness.sql").read_text(encoding="utf-8")
     )
+    connection.executescript(
+        """
+        INSERT INTO runs (cap, started_at) VALUES (1, 'then');
+        INSERT INTO todos VALUES (1, 1, 'CLM-1001: trip delay, $420.00', 'done');
+        """
+    )
     connection.close()
     db.migrate()
     assert query(path, "PRAGMA user_version") == [(latest_version(),)]
+    assert query(path, "SELECT claim_id, content FROM todos") == [
+        ("CLM-1001", "CLM-1001: trip delay, $420.00")
+    ]

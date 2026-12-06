@@ -1,13 +1,29 @@
 """Runs of the agent over the queue: the cap, the to-do list and the summary."""
 
+from decimal import Decimal
 from typing import Any, Literal
 
 from backend import claims, store
-from backend.claims import ClaimStatus, now
+from backend.claims import MAX_FAILURES, ClaimStatus, now
 from backend.errors import Conflict, NotFound
-from backend.store import Connection
+from backend.money import dollars
+from backend.store import Connection, Row
 
 TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+
+
+def todo_status(item: Row) -> TodoStatus:
+    """Return where an item on the to-do list stands, from where its claim
+    stands, so that the list keeps itself up to date."""
+    match item["status"]:
+        case ClaimStatus.WAITING:
+            return "to_do"
+        case ClaimStatus.IN_PROGRESS:
+            return "in_progress"
+        case _ if item["decision"] == "refer" and item["failures"] >= MAX_FAILURES:
+            return "left_for_handler"
+        case _:
+            return "done"
 
 
 def run(connection: Connection, run_id: int) -> dict[str, Any]:
@@ -17,7 +33,14 @@ def run(connection: Connection, run_id: int) -> dict[str, Any]:
         raise NotFound(f"Run {run_id} was not found")
     return {
         **dict(row),
-        "todos": [dict(todo) for todo in store.todos(connection, run_id)],
+        "todos": [
+            {
+                "number": item["number"],
+                "content": item["content"],
+                "status": todo_status(item),
+            }
+            for item in store.todos(connection, run_id)
+        ],
     }
 
 
@@ -62,19 +85,27 @@ def create(connection: Connection, cap: int) -> dict[str, Any]:
     return run(connection, store.insert_run(connection, cap, now()))
 
 
-def write_todos(
-    connection: Connection, run_id: int, todos: list[dict[str, Any]]
-) -> dict[str, Any]:
-    run(connection, run_id)
-    store.replace_todos(connection, run_id, todos)
-    return run(connection, run_id)
-
-
-def update_todo(
-    connection: Connection, run_id: int, number: int, status: TodoStatus
-) -> dict[str, Any]:
-    if not store.set_todo_status(connection, run_id, number, status):
-        raise NotFound(f"Item {number} of run {run_id} was not found")
+def plan(connection: Connection, run_id: int, claim_ids: list[str]) -> dict[str, Any]:
+    """Put the waiting claims a run will work on its to-do list, in order. A run
+    is planned once."""
+    current = open_run(connection, run_id)
+    if current["todos"]:
+        raise Conflict(f"Run {run_id} already has a plan.")
+    if len(claim_ids) > current["cap"]:
+        raise Conflict(
+            f"The run is capped at {current['cap']} claims, so its plan cannot "
+            f"have {len(claim_ids)}."
+        )
+    if len(set(claim_ids)) < len(claim_ids):
+        raise Conflict("Each claim goes on the plan once.")
+    todos = []
+    for claim_id in claim_ids:
+        claims.require(connection, claim_id, ClaimStatus.WAITING, "planned")
+        claim = claims.data(connection, claim_id)
+        kind = claim["claim_type"].replace("_", " ")
+        amount = dollars(Decimal(str(claim["amount_claimed"])))
+        todos.append((claim_id, f"{claim_id}: {kind}, {amount}"))
+    store.insert_todos(connection, run_id, todos)
     return run(connection, run_id)
 
 

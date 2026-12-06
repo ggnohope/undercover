@@ -57,7 +57,7 @@ test("a payout over $1,000 is paid only after sign-off", async ({
     data: {
       decision: "approve",
       payout: 1150,
-      reason: "The stolen items are covered.",
+      reason: "The stolen items are covered. The payout is within the limits.",
       policy_section: "5. Baggage and Personal Effects",
     },
   });

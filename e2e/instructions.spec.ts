@@ -12,7 +12,7 @@ test("the agent's instructions are shown read only", async ({ page }) => {
     queue.getByText("You are the UnderCover Agent, running the queue"),
   ).toBeVisible();
   await expect(
-    claim.getByText("You are the UnderCover Agent. You decide one"),
+    claim.getByText("You are the UnderCover Agent. Your goal is to decide one"),
   ).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
 });

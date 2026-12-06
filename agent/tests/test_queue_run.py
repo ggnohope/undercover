@@ -66,26 +66,25 @@ def latest_run(client):
     return client.get("/api/runs/latest").json()
 
 
-def test_the_to_do_list_is_kept(api, client):
-    _, worker = claim_agents(api)
-    todos = [{"content": f"CLM-100{n}", "status": "to_do"} for n in range(1, 4)]
+def test_the_to_do_list_is_planned_and_follows_the_claims(api, client):
+    _, worker = claim_agents(api, CLM_1003=[failing(api)])
     coordinator = stub(
-        calls(("write_todos", {"todos": todos})),
-        calls(("update_todo", {"number": 1, "status": "in_progress"})),
-        work("CLM-1001", "CLM-1002", "CLM-1003"),
-        calls(*[("update_todo", {"number": n, "status": "done"}) for n in (1, 2, 3)]),
+        calls(("plan_run", {"claim_ids": ["CLM-1003", "CLM-1001", "CLM-1002"]})),
+        work("CLM-1003", "CLM-1001"),
+        finish(),
+        work("CLM-1002"),
+        work("CLM-1003"),
         finish("Three claims declined."),
         AIMessage(content="The run is finished."),
     )
     assert run_queue(api, coordinator, 3, worker) == "Three claims declined."
     run = latest_run(client)
     assert run["cap"] == 3
-    assert [todo["content"] for todo in run["todos"]] == [
-        "CLM-1001",
-        "CLM-1002",
-        "CLM-1003",
+    assert [(todo["content"], todo["status"]) for todo in run["todos"]] == [
+        ("CLM-1003: emergency medical, $3,800.00", "done"),
+        ("CLM-1001: trip delay, $420.00", "done"),
+        ("CLM-1002: baggage, $1,150.00", "done"),
     ]
-    assert {todo["status"] for todo in run["todos"]} == {"done"}
 
 
 def test_the_queue_agent_sees_the_waiting_claims(api, caplog):
@@ -106,15 +105,13 @@ def test_the_queue_agent_sees_the_waiting_claims(api, caplog):
 def test_a_backend_refusal_is_returned_as_text(api, caplog):
     _, worker = claim_agents(api)
     coordinator = stub(
-        calls(("update_todo", {"number": 9, "status": "done"})),
+        calls(("plan_run", {"claim_ids": ["CLM-9999"]})),
         work("CLM-1001"),
         finish(),
         AIMessage(content="Done."),
     )
     run_queue(api, coordinator, 1, worker)
-    assert "update_todo returned: Error 404: Item 9 of run 1 was not found" in (
-        caplog.text
-    )
+    assert "plan_run returned: Error 404: CLM-9999 was not found" in caplog.text
 
 
 def test_the_cap(api, client, caplog):

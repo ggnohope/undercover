@@ -23,6 +23,7 @@ from backend.schemas import (
     Health,
     PaymentInput,
     PaymentMade,
+    PlanInput,
     Policy,
     ReadInput,
     Released,
@@ -35,8 +36,6 @@ from backend.schemas import (
     SignOffInput,
     Step,
     StepInput,
-    TodosInput,
-    TodoStatusInput,
 )
 
 
@@ -300,22 +299,11 @@ def get_run(run_id: int) -> dict[str, Any]:
         return runs.run(connection, run_id)
 
 
-@app.put("/api/runs/{run_id}/todos", operation_id="write_todos", response_model=Run)
-def write_todos(run_id: int, todos: TodosInput) -> dict[str, Any]:
-    """Replace a run's to-do list."""
+@app.put("/api/runs/{run_id}/todos", operation_id="plan_run", response_model=Run)
+def plan_run(run_id: int, plan: PlanInput) -> dict[str, Any]:
+    """Put the claims a run will work on its to-do list, which follows them."""
     with db.transaction() as connection:
-        return runs.write_todos(
-            connection, run_id, [todo.model_dump() for todo in todos.todos]
-        )
-
-
-@app.post(
-    "/api/runs/{run_id}/todos/{number}", operation_id="update_todo", response_model=Run
-)
-def update_todo(run_id: int, number: int, todo: TodoStatusInput) -> dict[str, Any]:
-    """Set the status of one item on a run's to-do list."""
-    with db.transaction() as connection:
-        return runs.update_todo(connection, run_id, number, todo.status)
+        return runs.plan(connection, run_id, plan.claim_ids)
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run", response_model=Run)

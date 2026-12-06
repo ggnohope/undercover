@@ -19,6 +19,20 @@ class BackendError(Exception):
         self.detail = detail
 
 
+def error_detail(response: httpx.Response) -> str:
+    """Return why the backend refused a request. A request that failed
+    validation lists each field with what was wrong with it."""
+    if response.headers.get("content-type") != "application/json":
+        return response.text
+    detail = response.json()["detail"]
+    if isinstance(detail, list):
+        return "; ".join(
+            f"{'.'.join(map(str, error['loc'][1:]))}: {error['msg']}"
+            for error in detail
+        )
+    return detail
+
+
 class Backend:
     """A client for the UnderCover backend, with one method per operation."""
 
@@ -40,9 +54,7 @@ class Backend:
             method, path, json=to_jsonable_python(body), params=params
         )
         if response.is_error:
-            is_json = response.headers.get("content-type") == "application/json"
-            detail = str(response.json()["detail"]) if is_json else response.text
-            raise BackendError(response.status_code, detail)
+            raise BackendError(response.status_code, error_detail(response))
         return response
 
     def list_claims(self) -> list[JSON]:
@@ -114,12 +126,9 @@ class Backend:
     def list_missed_claims(self, run_id: int) -> list[str]:
         return self.send("GET", f"/api/runs/{run_id}/missed").json()
 
-    def write_todos(self, run_id: int, todos: list[JSON]) -> JSON:
-        return self.send("PUT", f"/api/runs/{run_id}/todos", {"todos": todos}).json()
-
-    def update_todo(self, run_id: int, number: int, status: str) -> JSON:
+    def plan_run(self, run_id: int, claim_ids: list[str]) -> JSON:
         return self.send(
-            "POST", f"/api/runs/{run_id}/todos/{number}", {"status": status}
+            "PUT", f"/api/runs/{run_id}/todos", {"claim_ids": claim_ids}
         ).json()
 
     def finish_run(self, run_id: int, summary: str) -> JSON:

@@ -50,3 +50,20 @@ def test_connect():
     assert Backend.connect("http://backend:8000").client.base_url == (
         "http://backend:8000"
     )
+
+
+def test_a_request_that_fails_validation_says_which_field_and_why(api):
+    api.start_claim("CLM-1001")
+    with pytest.raises(BackendError) as error:
+        api.record_decision(
+            "CLM-1001",
+            {
+                "decision": "decline",
+                "payout": 0,
+                "reason": "Not covered.",
+                "policy_section": "9. General exclusions",
+            },
+        )
+    assert error.value.detail == (
+        "reason: Value error, The reason has 1 sentence; it needs two or three."
+    )

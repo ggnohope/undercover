@@ -249,6 +249,14 @@ def release_stopped(connection: Connection) -> list[dict[str, str]]:
     return released
 
 
+def data(connection: Connection, claim_id: str) -> dict[str, Any]:
+    """Return a claim as the customer submitted it."""
+    row = store.claim(connection, claim_id)
+    if row is None:
+        raise NotFound(f"{claim_id} was not found")
+    return json.loads(row["data"])
+
+
 def queue(connection: Connection) -> list[dict[str, Any]]:
     """Return every claim in the queue with its status and decision."""
     claims = []

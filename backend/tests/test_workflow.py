@@ -221,3 +221,30 @@ def test_sign_off_by_an_unknown_handler(client):
     response = sign_off(client, "CLM-1002", "HND-99")
     assert response.status_code == 404
     assert client.get("/api/claims/CLM-1002").json()["status"] == "awaiting_sign_off"
+
+
+@pytest.mark.parametrize(
+    ("reason", "sentences"),
+    [
+        ("Covered.", "1 sentence"),
+        (
+            "Covered. We pay $1,250.00 in full. No deductible applies. Thank you.",
+            "4 sentences",
+        ),
+    ],
+)
+def test_a_reason_is_two_or_three_sentences(client, reason, sentences):
+    start(client, "CLM-1001")
+    response = client.post(
+        "/api/claims/CLM-1001/decision",
+        json={
+            "decision": "decline",
+            "payout": 0,
+            "reason": reason,
+            "policy_section": "9. General exclusions",
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == (
+        f"Value error, The reason has {sentences}; it needs two or three."
+    )
