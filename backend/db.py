@@ -13,66 +13,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
-SCHEMA = """
-CREATE TABLE claims (
-    claim_id TEXT PRIMARY KEY,
-    customer_id TEXT NOT NULL,
-    status TEXT NOT NULL,
-    failures INTEGER NOT NULL,
-    data TEXT NOT NULL
-);
-CREATE TABLE policies (policy_id TEXT PRIMARY KEY, data TEXT NOT NULL);
-CREATE TABLE customers (
-    customer_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    data TEXT NOT NULL
-);
-CREATE TABLE decisions (
-    claim_id TEXT PRIMARY KEY,
-    decision TEXT NOT NULL,
-    payout REAL NOT NULL,
-    reason TEXT NOT NULL,
-    policy_section TEXT NOT NULL,
-    decided_at TEXT NOT NULL
-);
-CREATE TABLE steps (
-    step_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    claim_id TEXT NOT NULL,
-    text TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE reads (
-    read_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    claim_id TEXT NOT NULL,
-    document TEXT NOT NULL,
-    number TEXT NOT NULL,
-    read_at TEXT NOT NULL
-);
-CREATE TABLE sign_offs (
-    claim_id TEXT PRIMARY KEY,
-    handler_id TEXT NOT NULL,
-    signed_off_at TEXT NOT NULL
-);
-CREATE TABLE payments (
-    claim_id TEXT PRIMARY KEY,
-    amount REAL NOT NULL,
-    paid_at TEXT NOT NULL
-);
-CREATE TABLE runs (
-    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    cap INTEGER NOT NULL,
-    started_at TEXT NOT NULL,
-    finished_at TEXT,
-    summary TEXT
-);
-CREATE TABLE todos (
-    run_id INTEGER NOT NULL,
-    number INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    status TEXT NOT NULL,
-    PRIMARY KEY (run_id, number)
-);
-"""
+MIGRATIONS = Path(__file__).parent / "migrations"
 
 
 def load(name: str) -> Any:
@@ -111,28 +52,62 @@ def transaction() -> Iterator[sqlite3.Connection]:
         connection.execute("COMMIT")
 
 
+def migrations() -> list[Path]:
+    """Return the migrations in order. Each file is named after the schema
+    version it brings the database to, such as 0002_harness.sql."""
+    return sorted(MIGRATIONS.glob("*.sql"))
+
+
+def version_before_migrations(connection: sqlite3.Connection) -> int:
+    """Return the schema version of a database made before migrations existed,
+    which was left at version 0, from the tables it has."""
+    tables = {
+        row["name"] for row in connection.execute("SELECT name FROM sqlite_master")
+    }
+    if "claims" not in tables:
+        return 0
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(claims)")}
+    return 2 if "failures" in columns else 1
+
+
+def migrate() -> None:
+    """Bring the database's schema up to date, keeping its data. Each migration
+    runs in a transaction with the version it brings the database to."""
+    with connect() as connection:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
+            version = version_before_migrations(connection)
+            connection.execute(f"PRAGMA user_version = {version}")
+        for script in migrations()[version:]:
+            target = int(script.name.split("_")[0])
+            connection.executescript(
+                f"BEGIN;\n{script.read_text(encoding='utf-8')}\n"
+                f"PRAGMA user_version = {target};\nCOMMIT;"
+            )
+
+
 def reset() -> None:
     """Recreate the database with every claim in the queue waiting."""
     path().unlink(missing_ok=True)
-    with connect() as db:
-        db.executescript(SCHEMA)
+    migrate()
     with transaction() as db:
         db.executemany(
-            "INSERT INTO claims VALUES (?, ?, 'waiting', 0, ?)",
+            "INSERT INTO claims (claim_id, customer_id, status, data) "
+            "VALUES (?, ?, 'waiting', ?)",
             [
                 (claim["claim_id"], claim["customer_id"], json.dumps(claim))
                 for claim in load("claims.json")
             ],
         )
         db.executemany(
-            "INSERT INTO policies VALUES (?, ?)",
+            "INSERT INTO policies (policy_id, data) VALUES (?, ?)",
             [
                 (policy["policy_id"], json.dumps(policy))
                 for policy in load("policies.json")
             ],
         )
         db.executemany(
-            "INSERT INTO customers VALUES (?, ?, ?)",
+            "INSERT INTO customers (customer_id, name, data) VALUES (?, ?, ?)",
             [
                 (customer["customer_id"], customer["name"], json.dumps(customer))
                 for customer in load("customers.json")

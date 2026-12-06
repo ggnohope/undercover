@@ -43,7 +43,9 @@ from backend.schemas import (
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Variables already set win over .env, so the e2e tests keep their own database.
     load_dotenv()
-    if not db.path().exists():
+    if db.path().exists():
+        db.migrate()
+    else:
         db.reset()
     yield
 
