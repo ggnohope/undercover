@@ -129,11 +129,14 @@ These change:
   - Work out the payout as section 6 of the manual and section 10 of the wording describe, including meals without receipts from section 10 of the manual.
   - Pay approvals of $1,000.00 or less. Leave larger ones for a handler's sign-off, as section 3 of the manual says.
   - Record the decision with a reason of two or three sentences and the section of the wording it rests on, then reply in one line.
+- `backend/main.py`: `get_instructions` takes the name of the instructions, and `get_policy_wording` is removed (moved here from Phase 1).
+- `agent/main.py` loads `.env` without overriding the shell, as `docs/STATUS.md` already said and the backend already did, so a variable set for one command wins.
+- `dashboard/src/api.ts` reads `/api/instructions/claim` until Phase 5 shows both sets.
 - Tests: `agent/tests/test_agent.py` updated, every test on the stub model.
 
 **Success criteria**
 
-- [ ] `uv run pytest agent -q` passes, with these tests:
+- [x] `uv run pytest agent -q` passes, with these tests:
   - Each tool reaches the right operation and returns its body, or the error as text.
   - `run_claim` on CLM-1001, with a scripted model that searches the manual, reads two sections, approves $420.00 and pays, leaves the claim decided and paid. The claim's `sections_read` lists the two sections, and its steps include every tool call.
   - `run_claim` with a scripted model that never decides refers the claim, as in the pilot.
@@ -143,9 +146,10 @@ These change:
   - A model that loops past 60 steps is a failure of that claim.
   - The system prompt the stub model receives is the text of `backend/instructions/claim.md`.
   - The default model is `deepseek/deepseek-v4.1-flash` at low effort with a 120-second timeout, and `MODEL_NAME` overrides it.
-- [ ] `grep -rnE "open\(|data/" agent --include=*.py` finds nothing, because the agent reads only through the API.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
-- [ ] A live run with the dev backend up: `npm run reset`, then `npm run agent -- CLM-1020` (one claim, about a cent). The claim's `sections_read` includes section 7 of the manual, and the decision is recorded with a reason and a policy section. Then `npm run reset`.
+- [x] `grep -rnE "open\(|data/" agent --include=*.py` finds nothing, because the agent reads only through the API.
+- [x] `npm run check:python` passes with coverage of at least 80%.
+- [x] `curl -i http://localhost:8000/api/policy-wording` returns `404` (a backend test checks it).
+- [x] A live run with the dev backend up: `npm run reset`, then `npm run agent -- CLM-1020` (one claim, about a cent). The claim's `sections_read` includes section 7 of the manual, and the decision is recorded with a reason and a policy section. Then `npm run reset`. (Run on a scratch database on port 8010 with `MODEL_NAME` unset: approved $240.00 and paid, after searching "wild animal" and reading seven sections, including the manual's section 7.)
 
 ## Phase 4: The queue agent
 

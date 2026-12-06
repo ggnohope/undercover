@@ -71,16 +71,16 @@ def test_unknown_ids(client):
     assert client.get("/api/customers/CUS-9999/claim-history").status_code == 404
 
 
-def test_policy_wording(client):
-    response = client.get("/api/policy-wording")
-    assert response.text.startswith("# UnderCover Travel Insurance: Policy Wording")
+def test_the_policy_wording_is_read_by_section(client):
+    assert client.get("/api/policy-wording").status_code == 404
 
 
 def test_instructions(client):
-    response = client.get("/api/instructions")
-    assert response.text == (db.ROOT / "backend" / "instructions.md").read_text(
-        encoding="utf-8"
-    )
+    response = client.get("/api/instructions/claim")
+    assert response.text == (
+        db.ROOT / "backend" / "instructions" / "claim.md"
+    ).read_text(encoding="utf-8")
+    assert client.get("/api/instructions/unknown").status_code == 404
 
 
 def test_list_handlers(client):

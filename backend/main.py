@@ -17,8 +17,9 @@ from backend import db, documents
 PLANS = {plan["plan"]: plan for plan in db.load("plans.json")["plans"]}
 ADD_ONS = {add_on["add_on"]: add_on for add_on in db.load("plans.json")["add_ons"]}
 HANDLERS = {handler["handler_id"]: handler for handler in db.load("handlers.json")}
-POLICY_WORDING = (db.DATA / "policy_wording.md").read_text(encoding="utf-8")
-INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+INSTRUCTIONS = {
+    path.stem: path for path in (Path(__file__).parent / "instructions").glob("*.md")
+}
 APPROVAL_LIMIT: float = db.load("company.json")["payout_approval_limit"]
 # A claim the agent fails on this many times is referred to a handler.
 MAX_FAILURES = 2
@@ -208,16 +209,6 @@ def get_claim_history(customer_id: str) -> list[dict[str, Any]]:
     return json.loads(row["data"])["previous_claims"]
 
 
-@app.get(
-    "/api/policy-wording",
-    operation_id="get_policy_wording",
-    response_class=PlainTextResponse,
-)
-def get_policy_wording() -> str:
-    """Get the policy wording, the contract with the customer, as Markdown."""
-    return POLICY_WORDING
-
-
 @app.get("/api/documents/{document}", operation_id="list_sections")
 def list_sections(document: str) -> list[dict[str, str]]:
     """List the numbered sections of policy_wording or claims_manual."""
@@ -246,13 +237,15 @@ def search_documents(query: str) -> list[dict[str, Any]]:
 
 
 @app.get(
-    "/api/instructions",
+    "/api/instructions/{name}",
     operation_id="get_instructions",
     response_class=PlainTextResponse,
 )
-def get_instructions() -> str:
-    """Get the UnderCover Agent's instructions as Markdown."""
-    return INSTRUCTIONS.read_text(encoding="utf-8")
+def get_instructions(name: str) -> str:
+    """Get the agent's instructions for the queue or for a claim, as Markdown."""
+    if name not in INSTRUCTIONS:
+        raise HTTPException(404, f"No instructions called {name}")
+    return INSTRUCTIONS[name].read_text(encoding="utf-8")
 
 
 @app.get("/api/handlers", operation_id="list_handlers")

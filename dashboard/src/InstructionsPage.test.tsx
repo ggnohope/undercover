@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 it("shows the agent's instructions, read only", async () => {
-  stubApi({ "/api/instructions": "# UnderCover Agent instructions" });
+  stubApi({ "/api/instructions/claim": "# UnderCover Agent instructions" });
   render(<InstructionsPage />);
   expect(
     await screen.findByText("# UnderCover Agent instructions"),

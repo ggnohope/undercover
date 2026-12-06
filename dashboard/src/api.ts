@@ -129,7 +129,7 @@ export const fetchClaimHistory = (customerId: string) =>
 export const fetchHandlers = () => getJson<Handler[]>("/api/handlers");
 
 export const fetchInstructions = async () =>
-  (await send("/api/instructions")).text();
+  (await send("/api/instructions/claim")).text();
 
 export const signOff = async (claimId: string, handlerId: string) =>
   (
