@@ -32,10 +32,16 @@ Backend: http://localhost:8000, Dashboard: http://localhost:5173 (Vite proxies `
 
 ```
 backend/          FastAPI backend (Python)
-  main.py         App and routes
+  main.py         App, startup, error handlers
+  routes/         HTTP routes (reference, claims, runs)
+  claims.py       Claim rules; runs.py: run rules; views.py: read views
+  store.py        All SQL; db.py: connections, migrations, seed
+  migrations/     Versioned schema changes (NNNN_name.sql)
   tests/          pytest tests
 agent/            LangChain claims agent (Python)
-  main.py         Agent entry point: run(claim_id, thread_id)
+  __main__.py     Entry point (`npm run agent`)
+  workflow.py     decide_claim, run_queue: UnderCover on the harness
+  harness.py      Generic agent runner; tools.py: tools; api.py: backend client
   tests/          pytest tests
 dashboard/        React dashboard (TypeScript)
   src/            Components, entry point
@@ -86,7 +92,7 @@ setup/            Setup notebook and installation steps
 
 ## Current status
 
-Hello-world skeleton. Backend has `GET /api/health`, agent has `run()` with one tool, dashboard shows backend status, one E2E test. Nothing of UnderCover is built yet. See `docs/STATUS.md` for latest.
+Pilot and harness built, and the harness review (`docs/HUMAN_REVIEW_HARNESS.md`) implemented. See `docs/STATUS.md` for the module layout and latest state.
 
 ## Build process
 
