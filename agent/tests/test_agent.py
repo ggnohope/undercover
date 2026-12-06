@@ -1,38 +1,12 @@
 import itertools
 
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from agent import main
+from agent.tests.stubs import StubModel, calls, stub
 from backend import db
 
 REASON = "The flight was canceled for a crew problem. The costs are covered."
-
-
-class StubModel(GenericFakeChatModel):
-    """A chat model that gives scripted replies in place of a real model."""
-
-    def bind_tools(self, tools, **kwargs):
-        return self
-
-
-def stub(*replies, error=None):
-    def script():
-        yield from replies
-        if error:
-            raise error
-
-    return StubModel(messages=script())
-
-
-def calls(*tool_calls):
-    return AIMessage(
-        content="",
-        tool_calls=[
-            {"name": name, "args": args, "id": f"{name}-{number}"}
-            for number, (name, args) in enumerate(tool_calls)
-        ],
-    )
 
 
 def decision(claim_id, payout):

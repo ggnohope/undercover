@@ -178,11 +178,12 @@ These change:
   - After each line, update the claim's item: `done` when it is decided, `left_for_handler` when it was referred or failed twice, and back to `to_do` when it went back to the queue.
   - Try a claim that went back to the queue once more before finishing.
   - Finish with `finish_run` and a short summary for the handlers: the decisions, the claims waiting for sign-off, the referrals and anything that failed. If `finish_run` names missed claims, work them first.
-- Tests: `agent/tests/test_queue.py` and `agent/tests/test_cli.py`, on stub models for both agents.
+- `backend/main.py`: `list_claims` adds each claim's `failures`, for `list_waiting_claims`.
+- Tests: `agent/tests/test_queue.py` and `agent/tests/test_cli.py`, on stub models for both agents. The stub models move to `agent/tests/stubs.py`.
 
 **Success criteria**
 
-- [ ] `uv run pytest agent -q` passes, with these tests on stub models:
+- [x] `uv run pytest agent -q` passes, with these tests on stub models:
   - **The to-do list.** A scripted queue agent writes three items and ticks them off. `GET /api/runs/latest` shows the list with every item `done`.
   - **The cap.** A run capped at 2 works two claims. A third `work_claim` is refused, and every other claim stays `waiting`.
   - **A failed claim doesn't stop the run.** With one claim agent raising, the run still works the other claims and finishes.
@@ -195,7 +196,7 @@ These change:
   - **Five claims in one reply.** They are worked one at a time.
   - **The instructions.** The queue agent's system prompt is the text of `backend/instructions/queue.md`.
   - **The command line.** It runs the queue uncapped, with `--cap 5`, or on named claims, with the agents stubbed.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
+- [x] `npm run check:python` passes with coverage of at least 80%.
 
 ## Phase 5: The dashboard
 

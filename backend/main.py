@@ -106,7 +106,7 @@ def list_claims() -> list[dict[str, Any]]:
     """List the claims queue with each claim's status and decision."""
     with db.connect() as database:
         rows = database.execute(
-            """SELECT c.data, c.status, cu.name, d.decision, d.payout
+            """SELECT c.data, c.status, c.failures, cu.name, d.decision, d.payout
             FROM claims c
             JOIN customers cu USING (customer_id)
             LEFT JOIN decisions d USING (claim_id)
@@ -126,6 +126,7 @@ def list_claims() -> list[dict[str, Any]]:
                 "status": row["status"],
                 "decision": row["decision"],
                 "payout": row["payout"],
+                "failures": row["failures"],
             }
         )
     return claims

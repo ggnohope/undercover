@@ -17,6 +17,7 @@ def test_list_claims(client):
         "status": "waiting",
         "decision": None,
         "payout": None,
+        "failures": 0,
     }
     assert claims[-1]["claim_id"] == "CLM-1025"
     assert {claim["status"] for claim in claims} == {"waiting"}
