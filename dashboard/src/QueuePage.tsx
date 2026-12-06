@@ -2,6 +2,7 @@ import type { Status } from "./api";
 import { fetchClaims } from "./api";
 import { DecisionBadge, StatusBadge } from "./Badges";
 import { formatDate, humanize, money } from "./format";
+import { RunPanel } from "./RunPanel";
 import { usePolled } from "./usePolled";
 
 const STATUSES: Status[] = [
@@ -37,6 +38,7 @@ export function QueuePage() {
               </div>
             ))}
           </dl>
+          <RunPanel />
           <div className="panel table-wrap">
             <table>
               <caption className="muted">

@@ -215,18 +215,18 @@ These change:
 
 **Success criteria**
 
-- [ ] `npx vitest run --root dashboard` passes, with these tests:
+- [x] `npx vitest run --root dashboard` passes, with these tests:
   - The run panel shows "No run yet." for `null`, and a run's items with their badges, its cap and its summary.
   - With fake timers, an item ticked off through the API shows as Done on the next refresh.
   - The reading panel lists the sections read, or "Nothing read yet."
   - The instructions page shows both sets of instructions.
-- [ ] `npm run check:ts` passes: Prettier, ESLint, tsc, and vitest with coverage of at least 80%.
-- [ ] `npm run e2e` passes these tests:
+- [x] `npm run check:ts` passes: Prettier, ESLint, tsc, and vitest with coverage of at least 80%.
+- [x] `npm run e2e` passes these tests:
   - **The to-do list.** A run is created and given three items through the API. The queue page shows them as To do. An item set to done through the API shows as Done without a reload.
   - **What the agent read.** Two reads recorded on CLM-1006 through the API show on its claim page.
   - **The instructions.** Both headings and both sets of instructions show, with no text box.
   - The pilot's tests still pass.
-- [ ] In the browser (Playwright's bundled Chromium from a script, as in the pilot, because the Playwright MCP server needs Google Chrome), with the dev backend up:
+- [x] In the browser (Playwright's bundled Chromium from a script, as in the pilot, because the Playwright MCP server needs Google Chrome), against a scratch backend on port 8010 with a run, a to-do list and two reads:
   - The queue page shows the run panel above the claims, in light and in dark mode.
   - The claim page shows the reading panel beside the steps.
   - Nothing in the console is an error.

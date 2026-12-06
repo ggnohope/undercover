@@ -83,3 +83,23 @@ test("a payout over $1,000 is paid only after sign-off", async ({
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /Sign off/ })).toHaveCount(0);
 });
+
+test("the sections the agent read are shown", async ({ page, request }) => {
+  await page.goto("/#/claims/CLM-1006");
+  const reading = page.getByRole("region", { name: "What the agent read" });
+  await expect(reading).toContainText("Nothing read yet.");
+  for (const [document, number] of [
+    ["claims_manual", "7"],
+    ["policy_wording", "5"],
+  ]) {
+    await request.post("/api/claims/CLM-1006/reads", {
+      data: { document, number },
+    });
+  }
+  await expect(
+    reading.getByText("Claims manual, 7. Interpretation notes"),
+  ).toBeVisible();
+  await expect(
+    reading.getByText("Policy wording, 5. Baggage and Personal Effects"),
+  ).toBeVisible();
+});

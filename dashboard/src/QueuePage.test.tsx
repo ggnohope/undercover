@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 it("lists the claims with their status, decision and payout", async () => {
-  stubApi({ "/api/claims": queueClaims });
+  stubApi({ "/api/claims": queueClaims, "/api/runs/latest": null });
   render(<QueuePage />);
   const row = (await screen.findByText("CLM-1002")).closest("tr");
   if (!row) throw new Error("CLM-1002 has no row");
@@ -25,7 +25,7 @@ it("lists the claims with their status, decision and payout", async () => {
 });
 
 it("counts the claims in each status", async () => {
-  stubApi({ "/api/claims": queueClaims });
+  stubApi({ "/api/claims": queueClaims, "/api/runs/latest": null });
   render(<QueuePage />);
   expect((await screen.findByTestId("count-waiting")).textContent).toBe("1");
   expect(screen.getByTestId("count-in_progress").textContent).toBe("0");
@@ -34,7 +34,7 @@ it("counts the claims in each status", async () => {
 });
 
 it("links each claim to its page", async () => {
-  stubApi({ "/api/claims": queueClaims });
+  stubApi({ "/api/claims": queueClaims, "/api/runs/latest": null });
   render(<QueuePage />);
   const link = await screen.findByRole("link", { name: "CLM-1001" });
   expect(link.getAttribute("href")).toBe("#/claims/CLM-1001");
@@ -42,12 +42,26 @@ it("links each claim to its page", async () => {
 
 it("refreshes the queue every 5 seconds", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const fetchMock = stubApi({ "/api/claims": queueClaims });
+  const fetchMock = stubApi({
+    "/api/claims": queueClaims,
+    "/api/runs/latest": null,
+  });
+  const claimsCalls = () =>
+    fetchMock.mock.calls.filter(([path]) => path === "/api/claims").length;
   render(<QueuePage />);
   await screen.findByText("CLM-1001");
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(claimsCalls()).toBe(1);
   await vi.advanceTimersByTimeAsync(5000);
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(claimsCalls()).toBe(2);
+});
+
+it("shows the current run above the claims", async () => {
+  stubApi({ "/api/claims": queueClaims, "/api/runs/latest": null });
+  render(<QueuePage />);
+  expect(
+    await screen.findByRole("region", { name: "Current run" }),
+  ).toBeDefined();
+  expect(await screen.findByText("No run yet.")).toBeDefined();
 });
 
 it("says when the claims cannot be loaded", async () => {

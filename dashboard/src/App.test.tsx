@@ -29,6 +29,7 @@ it("shows the queue first", async () => {
 it("moves between pages with the links", async () => {
   stubApi({
     "/api/claims": queueClaims,
+    "/api/instructions/queue": "Run the queue.",
     "/api/instructions/claim": "Decide claims.",
   });
   render(<App />);

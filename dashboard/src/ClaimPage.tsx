@@ -4,6 +4,7 @@ import { StatusBadge } from "./Badges";
 import { DecisionPanel } from "./DecisionPanel";
 import { formatDate, humanize, money } from "./format";
 import { PolicyPanel } from "./PolicyPanel";
+import { ReadingPanel } from "./ReadingPanel";
 import { SignOffPanel } from "./SignOffPanel";
 import { StepList } from "./StepList";
 import { usePolled } from "./usePolled";
@@ -101,6 +102,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
           {claim.status === "awaiting_sign_off" && (
             <SignOffPanel claim={claim} onSignedOff={refresh} />
           )}
+          <ReadingPanel sectionsRead={claim.sections_read} />
           <StepList steps={steps ?? []} status={claim.status} />
         </div>
       </div>

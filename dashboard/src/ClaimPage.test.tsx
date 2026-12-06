@@ -51,6 +51,7 @@ it("shows the claim in full", async () => {
   expect(
     screen.getByText("The agent has not worked on this claim yet."),
   ).toBeDefined();
+  expect(screen.getByText("Nothing read yet.")).toBeDefined();
   expect(screen.queryByRole("region", { name: "Sign-off" })).toBeNull();
 });
 

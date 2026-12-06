@@ -1,6 +1,8 @@
 export type Status =
   "waiting" | "in_progress" | "awaiting_sign_off" | "decided";
 export type DecisionKind = "approve" | "decline" | "refer";
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
+export type DocumentName = "policy_wording" | "claims_manual";
 
 export interface QueueClaim {
   claim_id: string;
@@ -45,6 +47,13 @@ export interface Payment {
   paid_at: string;
 }
 
+export interface SectionRead {
+  document: DocumentName;
+  number: string;
+  title: string;
+  read_at: string;
+}
+
 export interface Claim {
   claim_id: string;
   policy_id: string;
@@ -60,9 +69,11 @@ export interface Claim {
   amount_claimed: number;
   documents: ClaimDocument[];
   status: Status;
+  failures: number;
   decision: Decision | null;
   sign_off: SignOff | null;
   payment: Payment | null;
+  sections_read: SectionRead[];
 }
 
 export interface Policy {
@@ -93,6 +104,21 @@ export interface Step {
   step_id: number;
   text: string;
   created_at: string;
+}
+
+export interface Todo {
+  number: number;
+  content: string;
+  status: TodoStatus;
+}
+
+export interface Run {
+  run_id: number;
+  cap: number;
+  started_at: string;
+  finished_at: string | null;
+  summary: string | null;
+  todos: Todo[];
 }
 
 export interface Handler {
@@ -128,8 +154,10 @@ export const fetchClaimHistory = (customerId: string) =>
 
 export const fetchHandlers = () => getJson<Handler[]>("/api/handlers");
 
-export const fetchInstructions = async () =>
-  (await send("/api/instructions/claim")).text();
+export const fetchLatestRun = () => getJson<Run | null>("/api/runs/latest");
+
+export const fetchInstructions = async (name: "queue" | "claim") =>
+  (await send(`/api/instructions/${name}`)).text();
 
 export const signOff = async (claimId: string, handlerId: string) =>
   (

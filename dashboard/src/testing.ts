@@ -80,9 +80,11 @@ export const claim: Claim = {
     },
   ],
   status: "waiting",
+  failures: 0,
   decision: null,
   sign_off: null,
   payment: null,
+  sections_read: [],
 };
 
 export const awaitingClaim: Claim = {

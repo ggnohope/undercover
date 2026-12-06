@@ -6,6 +6,13 @@ test("the agent's instructions are shown read only", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Agent instructions" }),
   ).toBeVisible();
-  await expect(page.getByText("You are the UnderCover Agent.")).toBeVisible();
+  const queue = page.getByRole("region", { name: "Running the queue" });
+  const claim = page.getByRole("region", { name: "Working a claim" });
+  await expect(
+    queue.getByText("You are the UnderCover Agent, running the queue"),
+  ).toBeVisible();
+  await expect(
+    claim.getByText("You are the UnderCover Agent. You decide one"),
+  ).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
 });
