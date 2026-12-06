@@ -10,9 +10,6 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-# Variables already set win over .env, so the e2e tests keep their own database.
-load_dotenv()
-
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
@@ -90,14 +87,28 @@ def path() -> Path:
 
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
-    """Open the database, commit on success and close afterwards."""
-    connection = sqlite3.connect(path())
+    """Open the database for reading. Each statement commits on its own."""
+    connection = sqlite3.connect(path(), isolation_level=None)
     connection.row_factory = sqlite3.Row
     try:
-        with connection:
-            yield connection
+        yield connection
     finally:
         connection.close()
+
+
+@contextmanager
+def transaction() -> Iterator[sqlite3.Connection]:
+    """Open the database for a change. The write lock is taken at the start, so
+    the checks a change makes still hold when it writes, even with requests
+    running at the same time."""
+    with connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            yield connection
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+        connection.execute("COMMIT")
 
 
 def reset() -> None:
@@ -105,6 +116,7 @@ def reset() -> None:
     path().unlink(missing_ok=True)
     with connect() as db:
         db.executescript(SCHEMA)
+    with transaction() as db:
         db.executemany(
             "INSERT INTO claims VALUES (?, ?, 'waiting', 0, ?)",
             [
@@ -129,5 +141,7 @@ def reset() -> None:
 
 
 if __name__ == "__main__":
+    # Variables already set win over .env, so the e2e tests keep their own database.
+    load_dotenv()
     reset()
     print(f"Reset {path()}")

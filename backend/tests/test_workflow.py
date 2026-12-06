@@ -34,8 +34,16 @@ def test_start_claim(client):
         "claim_id": "CLM-1001",
         "status": "in_progress",
     }
-    assert start(client, "CLM-1001").status_code == 200
     assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
+
+
+def test_a_claim_in_progress_is_not_started_again(client):
+    start(client, "CLM-1001")
+    response = start(client, "CLM-1001")
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "CLM-1001 is in progress, so it cannot be started."
+    )
 
 
 def test_start_a_decided_claim(client):
@@ -43,7 +51,7 @@ def test_start_a_decided_claim(client):
     decide(client, "CLM-1001", "decline", 0)
     response = start(client, "CLM-1001")
     assert response.status_code == 409
-    assert response.json()["detail"] == "CLM-1001 already has a decision"
+    assert response.json()["detail"] == "CLM-1001 is decided, so it cannot be started."
 
 
 def test_start_an_unknown_claim(client):
@@ -92,7 +100,7 @@ def test_decline_and_refer(client, decision):
 def test_a_decision_needs_a_claim_in_progress(client):
     response = decide(client, "CLM-1001")
     assert response.status_code == 409
-    assert response.json()["detail"] == "CLM-1001 is not in progress"
+    assert response.json()["detail"] == "CLM-1001 is waiting, so it cannot be decided."
 
 
 def test_a_second_decision(client):
@@ -202,7 +210,9 @@ def test_sign_off_and_pay(client):
 def test_sign_off_a_claim_not_waiting(client):
     response = sign_off(client, "CLM-1001")
     assert response.status_code == 409
-    assert response.json()["detail"] == "CLM-1001 is not waiting for sign-off"
+    assert response.json()["detail"] == (
+        "CLM-1001 is waiting, so it cannot be signed off."
+    )
 
 
 def test_sign_off_by_an_unknown_handler(client):

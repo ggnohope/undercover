@@ -1,9 +1,11 @@
 """The policy wording and the claims manual, split into numbered sections."""
 
 import re
+from functools import cache
 from typing import Any
 
 from backend import db
+from backend.errors import NotFound
 
 FILES = {"policy_wording": "policy_wording.md", "claims_manual": "claims_manual.md"}
 HEADING = re.compile(r"^## (\d+)\. (.+)$", re.MULTILINE)
@@ -25,10 +27,30 @@ def split(text: str) -> dict[str, dict[str, str]]:
     }
 
 
-SECTIONS = {
-    document: split((db.DATA / name).read_text(encoding="utf-8"))
-    for document, name in FILES.items()
-}
+@cache
+def sections() -> dict[str, dict[str, dict[str, str]]]:
+    """Return every document's sections by number, loaded once."""
+    return {
+        document: split((db.DATA / name).read_text(encoding="utf-8"))
+        for document, name in FILES.items()
+    }
+
+
+def contents(document: str) -> list[dict[str, str]]:
+    """Return the number and title of each section of a document."""
+    if document not in sections():
+        raise NotFound(f"{document} was not found")
+    return [
+        {"number": entry["number"], "title": entry["title"]}
+        for entry in sections()[document].values()
+    ]
+
+
+def section(document: str, number: str) -> dict[str, str]:
+    """Return one section of a document."""
+    if number not in sections().get(document, {}):
+        raise NotFound(f"Section {number} of {document} was not found")
+    return sections()[document][number]
 
 
 def search(query: str) -> list[dict[str, Any]]:
@@ -37,13 +59,13 @@ def search(query: str) -> list[dict[str, Any]]:
     found = [
         {
             "document": document,
-            "number": section["number"],
-            "title": section["title"],
+            "number": entry["number"],
+            "title": entry["title"],
             "text": paragraph,
         }
-        for document, sections in SECTIONS.items()
-        for section in sections.values()
-        for paragraph in section["text"].split("\n\n")
+        for document, entries in sections().items()
+        for entry in entries.values()
+        for paragraph in entry["text"].split("\n\n")
         if query.lower() in paragraph.lower()
     ]
     return found[:SEARCH_LIMIT]

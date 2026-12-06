@@ -25,7 +25,7 @@ def test_read_a_section(client):
 def test_the_text_before_the_first_section_is_left_out():
     assert all(
         not section["text"].startswith("# ")
-        for sections in documents.SECTIONS.values()
+        for sections in documents.sections().values()
         for section in sections.values()
     )
 
