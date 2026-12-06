@@ -43,6 +43,13 @@ CREATE TABLE steps (
     text TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE reads (
+    read_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_id TEXT NOT NULL,
+    document TEXT NOT NULL,
+    number TEXT NOT NULL,
+    read_at TEXT NOT NULL
+);
 CREATE TABLE sign_offs (
     claim_id TEXT PRIMARY KEY,
     handler_id TEXT NOT NULL,

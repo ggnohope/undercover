@@ -2,6 +2,8 @@
 
 The claims pilot from `docs/PLAN.md` is built. All six phases are done.
 
+The harness from `docs/PLAN_HARNESS.md` is being built. Phase 1 of 6 is done: the backend serves the policy wording and the claims manual by section (`list_sections`, `read_section`, `search_documents`) and records the sections the agent reads on a claim (`record_read`, shown in `get_claim` as `sections_read`). The new `reads` table needs `npm run reset` once on an existing database.
+
 ## Built
 
 - **`backend/`** is FastAPI on SQLite.

@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from backend import db
+from backend import db, documents
 
 PLANS = {plan["plan"]: plan for plan in db.load("plans.json")["plans"]}
 ADD_ONS = {add_on["add_on"]: add_on for add_on in db.load("plans.json")["add_ons"]}
@@ -48,6 +48,15 @@ def money(amount: float) -> str:
 def now() -> str:
     """Return the current time in UTC."""
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def section(document: str, number: str) -> dict[str, str]:
+    """Return one section of a document, or raise 404."""
+    if document not in documents.SECTIONS:
+        raise HTTPException(404, f"{document} was not found")
+    if number not in documents.SECTIONS[document]:
+        raise HTTPException(404, f"Section {number} of {document} was not found")
+    return documents.SECTIONS[document][number]
 
 
 def claim_status(database: sqlite3.Connection, claim_id: str) -> str:
@@ -129,6 +138,11 @@ def claim_record(database: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
     payment = database.execute(
         "SELECT amount, paid_at FROM payments WHERE claim_id = ?", (claim_id,)
     ).fetchone()
+    reads = database.execute(
+        """SELECT document, number, read_at FROM reads
+        WHERE claim_id = ? ORDER BY read_id""",
+        (claim_id,),
+    ).fetchall()
     return {
         **json.loads(row["data"]),
         "status": row["status"],
@@ -141,6 +155,13 @@ def claim_record(database: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
         if sign_off
         else None,
         "payment": dict(payment) if payment else None,
+        "sections_read": [
+            {
+                **dict(read),
+                "title": documents.SECTIONS[read["document"]][read["number"]]["title"],
+            }
+            for read in reads
+        ],
     }
 
 
@@ -184,6 +205,33 @@ def get_policy_wording() -> str:
     return POLICY_WORDING
 
 
+@app.get("/api/documents/{document}", operation_id="list_sections")
+def list_sections(document: str) -> list[dict[str, str]]:
+    """List the numbered sections of policy_wording or claims_manual."""
+    if document not in documents.SECTIONS:
+        raise HTTPException(404, f"{document} was not found")
+    return [
+        {"number": entry["number"], "title": entry["title"]}
+        for entry in documents.SECTIONS[document].values()
+    ]
+
+
+@app.get(
+    "/api/documents/{document}/sections/{number}",
+    operation_id="read_section",
+    response_class=PlainTextResponse,
+)
+def read_section(document: str, number: str) -> str:
+    """Read one numbered section of a document as Markdown."""
+    return section(document, number)["text"]
+
+
+@app.get("/api/search", operation_id="search_documents")
+def search_documents(query: str) -> list[dict[str, Any]]:
+    """Find paragraphs in the policy wording and claims manual with the query."""
+    return documents.search(query)
+
+
 @app.get(
     "/api/instructions",
     operation_id="get_instructions",
@@ -202,6 +250,11 @@ def list_handlers() -> list[dict[str, Any]]:
 
 class StepInput(BaseModel):
     text: str = Field(min_length=1, description="What the agent did or found")
+
+
+class ReadInput(BaseModel):
+    document: str = Field(description="policy_wording or claims_manual")
+    number: str = Field(description="The section's number, such as 7")
 
 
 class DecisionInput(BaseModel):
@@ -259,6 +312,21 @@ def list_steps(claim_id: str) -> list[dict[str, Any]]:
             (claim_id,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+@app.post("/api/claims/{claim_id}/reads", operation_id="record_read")
+def record_read(claim_id: str, read: ReadInput) -> dict[str, str]:
+    """Record a section of a document the agent read while working on a claim."""
+    title = section(read.document, read.number)["title"]
+    with db.connect() as database:
+        claim_status(database, claim_id)
+        read_at = now()
+        database.execute(
+            """INSERT INTO reads (claim_id, document, number, read_at)
+            VALUES (?, ?, ?, ?)""",
+            (claim_id, read.document, read.number, read_at),
+        )
+    return {**read.model_dump(), "title": title, "read_at": read_at}
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
