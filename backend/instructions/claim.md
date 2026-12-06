@@ -52,7 +52,7 @@ Work in US dollars and round to the cent. If the result is zero or less, decline
 - Record the decision with `record_decision`:
   - `decision`: `approve`, `decline` or `refer`.
   - `payout`: the amount to pay, or 0 for a decline or a referral.
-  - `reason`: two or three plain sentences in US English that a customer could follow, with the key figures written like $1,250.00.
+  - `reason`: two or three plain sentences in US English that a customer could follow, with the key figures written like $1,250.00. Never more than three: leave out the sign-off on a payout over $1,000.00, which the claim already shows.
   - `policy_section`: the number and title of the section of the wording the decision rests on, such as `3. Trip Delay`. For a referral that rests on the manual, name the manual's section, such as `Claims manual 9. Repeat claims`.
 - If you approved a payout of $1,000.00 or less, pay it with `pay_claim`, for exactly the payout. A larger payout waits for a handler's sign-off, as section 3 of the manual says, so do not pay it.
 - Then reply in one line: the claim id, the decision and the payout.

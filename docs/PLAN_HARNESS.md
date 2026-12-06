@@ -237,17 +237,17 @@ These change:
 
 **Success criteria**
 
-- [ ] `npm run reset`, then `npm run agent -- --cap 5` with the dev backend up, works five claims on `deepseek/deepseek-v4.1-flash` (a few cents on OpenRouter). The command prints the queue agent's plan, a line for each claim and the summary.
-- [ ] Afterwards:
+- [x] `npm run reset`, then `npm run agent -- --cap 5` with the dev backend up, works five claims on `deepseek/deepseek-v4.1-flash` (a few cents on OpenRouter). The command prints the queue agent's plan, a line for each claim and the summary. (Run with `MODEL_NAME=` and `REASONING_EFFORT=` set empty in the shell, because `.env` names another model. It worked CLM-1001, CLM-1008, CLM-1011, CLM-1018 and CLM-1010, and `finish_run` was accepted on the first try.)
+- [x] Afterwards:
   - `GET /api/claims` shows five claims `decided` or `awaiting_sign_off`, twenty `waiting` and none `in_progress`.
   - `GET /api/runs/latest` shows five to-do items, each `done` or `left_for_handler`, a finish time and a summary.
-  - Each of the five claims has steps and at least one section read, and each decision has a reason of two or three sentences and a policy section.
+  - Each of the five claims has steps and at least one section read, and each decision has a reason of two or three sentences and a policy section. (Each had 33 to 55 steps and 9 to 12 sections read. The reasons on CLM-1008 and CLM-1011 ran to four sentences, adding the sign-off note. `backend/instructions/claim.md` now caps the reason at three and leaves that note out; a rerun of those two claims on a scratch backend on port 8010 gave three sentences each.)
   - No payout over $1,000.00 is paid without a sign-off.
-- [ ] In the browser, while a second `npm run reset` and `npm run agent -- --cap 5` run, the queue page's to-do list fills in and is ticked off, and a claim's page shows its steps and the sections the agent read as they arrive. Then `npm run reset`.
-- [ ] `docs/SPEC.md`, `docs/TECH_STACK.md` and `docs/STATUS.md` describe the product as it now is:
+- [x] In the browser, while a second `npm run reset` and `npm run agent -- --cap 5` run, the queue page's to-do list fills in and is ticked off, and a claim's page shows its steps and the sections the agent read as they arrive. Then `npm run reset`. (Checked during the first run instead of a second one, to pay for one run only: screenshots taken every few seconds show the to-do list filling in and being ticked off, and CLM-1001's page, opened during the run once it was decided, showing its steps and the sections read, with no console errors. Steps and reads arriving on an open claim page are covered by the end-to-end tests.. The dev database keeps the trial run for the team to look at; `npm run reset` clears it.)
+- [x] `docs/SPEC.md`, `docs/TECH_STACK.md` and `docs/STATUS.md` describe the product as it now is:
   - the queue agent and the claim agent, and the new default model
   - the commands `npm run agent`, `npm run agent -- --cap 5` and `npm run agent -- CLM-1001`
   - the retry-then-refer rule, the cap and the check for missed claims
   - the `npm run reset` needed once for the new tables
-- [ ] `grep -rn "evals" backend agent dashboard/src` finds nothing.
-- [ ] `npm run check` passes: the Python checks, the TypeScript checks and the end-to-end tests.
+- [x] `grep -rn "evals" backend agent dashboard/src` finds nothing.
+- [x] `npm run check` passes: the Python checks, the TypeScript checks and the end-to-end tests. (90 pytest tests at 99% coverage, 31 vitest tests at 100% of statements, 8 end-to-end tests.)

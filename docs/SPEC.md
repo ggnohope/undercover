@@ -15,6 +15,8 @@ We want an AI agent, the UnderCover Agent, to work the queue the way a handler d
 - work out the payout when it approves
 - explain the decision in two or three sentences, along with the relevant section of the policy
 
+We start the agent once, and it works every waiting claim in one run, choosing the order itself, then finishes with a short summary for the handlers. A trial run can be capped at a number of claims, leaving the rest waiting, and the agent can also work one named claim. A claim the agent fails on goes back in the queue to be tried again, and a claim it fails on twice is left for a handler.
+
 Our goal is to handle claims straight through, as accurately as our handlers do.
 
 ## What the team needs to see
@@ -30,6 +32,7 @@ Our goal is to handle claims straight through, as accurately as our handlers do.
 - A payout over $1,000 needs a handler's sign-off. The agent can approve such a claim, but the payment waits until a handler signs off. The system must block the payment until then, even if the agent tries to pay.
 - Decisions follow the policy wording and the claims manual. The wording is the contract with the customer and comes first, and the manual covers what the wording leaves open.
 - Our handlers' own decisions on these claims are in `data/evals/`. We use them to check the agent's work. The agent must never see them.
+- No claim is decided or paid twice, and no claim is left stuck in progress.
 - Amounts are in US dollars.
 
 ## Our records
