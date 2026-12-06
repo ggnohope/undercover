@@ -3,7 +3,7 @@ import { fetchClaims } from "./api";
 import { DecisionBadge, StatusBadge } from "./Badges";
 import { formatDate, humanize, money } from "./format";
 import { RunPanel } from "./RunPanel";
-import { usePolled } from "./usePolled";
+import { QUEUE_MS, usePolled } from "./usePolled";
 
 const STATUSES: Status[] = [
   "waiting",
@@ -13,7 +13,7 @@ const STATUSES: Status[] = [
 ];
 
 export function QueuePage() {
-  const { data: claims, failed } = usePolled(fetchClaims, 5000);
+  const { data: claims, failed } = usePolled(fetchClaims, QUEUE_MS);
 
   return (
     <>

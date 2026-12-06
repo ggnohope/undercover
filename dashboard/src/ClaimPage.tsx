@@ -7,19 +7,13 @@ import { PolicyPanel } from "./PolicyPanel";
 import { ReadingPanel } from "./ReadingPanel";
 import { SignOffPanel } from "./SignOffPanel";
 import { StepList } from "./StepList";
-import { usePolled } from "./usePolled";
-
-const EVERY_2_SECONDS = 2000;
+import { FOLLOW_WORK_MS, usePolled } from "./usePolled";
 
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   const loadClaim = useCallback(() => fetchClaim(claimId), [claimId]);
   const loadSteps = useCallback(() => fetchSteps(claimId), [claimId]);
-  const {
-    data: claim,
-    failed,
-    refresh,
-  } = usePolled(loadClaim, EVERY_2_SECONDS);
-  const { data: steps } = usePolled(loadSteps, EVERY_2_SECONDS);
+  const { data: claim, failed, refresh } = usePolled(loadClaim, FOLLOW_WORK_MS);
+  const { data: steps } = usePolled(loadSteps, FOLLOW_WORK_MS);
 
   if (!claim) {
     return failed ? (

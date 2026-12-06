@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Claim, Policy, QueueClaim } from "./api";
+import type { Claim, EarlierClaim, Policy, QueueClaim, Run, Step } from "./api";
 
 export type Routes = Record<string, unknown>;
 
@@ -143,3 +143,54 @@ export function claimRoutes(current: Claim): Routes {
     "/api/handlers": handlers,
   };
 }
+
+export const steps: Step[] = [
+  {
+    step_id: 1,
+    text: "Called get_claim(claim_id=CLM-1002)",
+    created_at: "2026-11-19T06:00:00+00:00",
+  },
+];
+
+export const earlierClaims: EarlierClaim[] = [
+  {
+    claim_id: "CLM-0412",
+    filed_on: "2024-08-19",
+    claim_type: "baggage_delay",
+    summary: "Bag arrived late",
+    outcome: "approved",
+    amount_paid: 140,
+  },
+];
+
+export const run: Run = {
+  run_id: 1,
+  cap: 5,
+  started_at: "2026-12-06T09:00:00+00:00",
+  finished_at: null,
+  summary: null,
+  todos: [
+    { number: 1, content: "CLM-1001: trip delay, $420.00", status: "done" },
+    {
+      number: 2,
+      content: "CLM-1002: baggage, $1,150.00",
+      status: "in_progress",
+    },
+    {
+      number: 3,
+      content: "CLM-1003: emergency medical, $3,800.00",
+      status: "to_do",
+    },
+    {
+      number: 4,
+      content: "CLM-1004: passport, $250.00",
+      status: "left_for_handler",
+    },
+  ],
+};
+
+export const finishedRun: Run = {
+  ...run,
+  finished_at: "2026-12-06T09:10:00+00:00",
+  summary: "Four claims worked.",
+};

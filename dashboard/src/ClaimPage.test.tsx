@@ -6,13 +6,15 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
+import { FOLLOW_WORK_MS } from "./usePolled";
 import {
   awaitingClaim,
   claim,
   claimRoutes,
+  earlierClaims,
   paidClaim,
+  steps,
   stubApi,
 } from "./testing";
 
@@ -58,16 +60,7 @@ it("shows the claim in full", async () => {
 it("shows the policy and the earlier claims", async () => {
   stubApi({
     ...claimRoutes(claim),
-    "/api/customers/CUS-3002/claim-history": [
-      {
-        claim_id: "CLM-0412",
-        filed_on: "2024-08-19",
-        claim_type: "baggage_delay",
-        summary: "Bag arrived late",
-        outcome: "approved",
-        amount_paid: 140,
-      },
-    ],
+    "/api/customers/CUS-3002/claim-history": earlierClaims,
   });
   render(<ClaimPage claimId="CLM-1002" />);
   const panel = await screen.findByRole("region", { name: "Policy" });
@@ -149,28 +142,22 @@ it("says when a sign-off fails", async () => {
 
 it("shows new steps as the agent works", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const steps: Step[] = [
-    {
-      step_id: 1,
-      text: "Called get_claim(claim_id=CLM-1002)",
-      created_at: "2026-11-19T06:00:00+00:00",
-    },
-  ];
+  const shown = [...steps];
   stubApi({
     ...claimRoutes({ ...claim, status: "in_progress" }),
-    "/api/claims/CLM-1002/steps": () => [...steps],
+    "/api/claims/CLM-1002/steps": () => [...shown],
   });
   render(<ClaimPage claimId="CLM-1002" />);
   expect(
     await screen.findByText("Called get_claim(claim_id=CLM-1002)"),
   ).toBeDefined();
   expect(screen.getByText(/The agent is working on this claim/)).toBeDefined();
-  steps.push({
+  shown.push({
     step_id: 2,
     text: "Called get_policy(policy_id=POL-2002)",
     created_at: "2026-11-19T06:00:05+00:00",
   });
-  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(FOLLOW_WORK_MS);
   expect(
     await screen.findByText("Called get_policy(policy_id=POL-2002)"),
   ).toBeDefined();

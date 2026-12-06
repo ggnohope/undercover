@@ -1,6 +1,8 @@
+from typing import get_args
+
 from fastapi.testclient import TestClient
 
-from backend import db
+from backend import db, reference
 from backend.main import app
 
 
@@ -81,7 +83,12 @@ def test_instructions(client):
     assert response.text == (
         db.ROOT / "backend" / "instructions" / "claim.md"
     ).read_text(encoding="utf-8")
-    assert client.get("/api/instructions/unknown").status_code == 404
+    assert client.get("/api/instructions/unknown").status_code == 422
+
+
+def test_each_instructions_file_has_a_name():
+    files = {path.stem for path in reference.INSTRUCTIONS.glob("*.md")}
+    assert files == set(get_args(reference.InstructionsName))
 
 
 def test_list_handlers(client):

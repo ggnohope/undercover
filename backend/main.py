@@ -132,7 +132,7 @@ def search_documents(query: str) -> list[dict[str, Any]]:
     operation_id="get_instructions",
     response_class=PlainTextResponse,
 )
-def get_instructions(name: str) -> str:
+def get_instructions(name: reference.InstructionsName) -> str:
     """Get the agent's instructions for the queue or for a claim, as Markdown."""
     return reference.instructions(name)
 

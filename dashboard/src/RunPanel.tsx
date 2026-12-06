@@ -1,10 +1,10 @@
 import { fetchLatestRun } from "./api";
 import { TodoBadge } from "./Badges";
 import { formatTime } from "./format";
-import { usePolled } from "./usePolled";
+import { FOLLOW_WORK_MS, usePolled } from "./usePolled";
 
 export function RunPanel() {
-  const { data: run, failed } = usePolled(fetchLatestRun, 2000);
+  const { data: run, failed } = usePolled(fetchLatestRun, FOLLOW_WORK_MS);
 
   return (
     <section className="panel" aria-labelledby="run-heading">

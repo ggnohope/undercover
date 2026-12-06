@@ -1,3 +1,9 @@
+import json
+
+from backend.main import app
+from backend.openapi import SNAPSHOT, write
+
+
 def test_every_operation_is_documented(client):
     spec = client.get("/openapi.json").json()
     operations = [
@@ -22,3 +28,14 @@ def test_every_input_is_required(client):
                 name = body["content"]["application/json"]["schema"]["$ref"]
                 schema = schemas[name.split("/")[-1]]
                 assert set(schema["required"]) == set(schema["properties"])
+
+
+def test_the_dashboard_has_the_current_schema():
+    snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    assert snapshot == app.openapi(), "The API changed: run `npm run openapi`."
+
+
+def test_write(tmp_path):
+    path = tmp_path / "openapi.json"
+    write(path)
+    assert json.loads(path.read_text(encoding="utf-8")) == app.openapi()

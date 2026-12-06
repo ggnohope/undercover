@@ -4,12 +4,13 @@ handlers, the payout limit and the agent's instructions, each loaded once."""
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from backend import db
-from backend.errors import NotFound
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
+# One for each file in INSTRUCTIONS.
+InstructionsName = Literal["queue", "claim"]
 
 
 @cache
@@ -33,10 +34,7 @@ def approval_limit() -> Decimal:
     return Decimal(str(db.load("company.json")["payout_approval_limit"]))
 
 
-def instructions(name: str) -> str:
+def instructions(name: InstructionsName) -> str:
     """Return a set of the agent's instructions, read from disk each time so that
     an edit shows without a restart."""
-    names = {path.stem for path in INSTRUCTIONS.glob("*.md")}
-    if name not in names:
-        raise NotFound(f"No instructions called {name}")
     return (INSTRUCTIONS / f"{name}.md").read_text(encoding="utf-8")

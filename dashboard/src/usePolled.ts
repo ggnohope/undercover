@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
+// How often a view reloads: views that follow an agent at work reload often,
+// the whole queue less so.
+export const FOLLOW_WORK_MS = 2000;
+export const QUEUE_MS = 5000;
+
 export interface Polled<T> {
   data: T | undefined;
   failed: boolean;

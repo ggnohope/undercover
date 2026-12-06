@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { QueuePage } from "./QueuePage";
 import { queueClaims, stubApi } from "./testing";
+import { QUEUE_MS } from "./usePolled";
 
 afterEach(() => {
   cleanup();
@@ -51,7 +52,7 @@ it("refreshes the queue every 5 seconds", async () => {
   render(<QueuePage />);
   await screen.findByText("CLM-1001");
   expect(claimsCalls()).toBe(1);
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(QUEUE_MS);
   expect(claimsCalls()).toBe(2);
 });
 
