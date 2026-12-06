@@ -21,6 +21,7 @@ CREATE TABLE claims (
     claim_id TEXT PRIMARY KEY,
     customer_id TEXT NOT NULL,
     status TEXT NOT NULL,
+    failures INTEGER NOT NULL,
     data TEXT NOT NULL
 );
 CREATE TABLE policies (policy_id TEXT PRIMARY KEY, data TEXT NOT NULL);
@@ -60,6 +61,20 @@ CREATE TABLE payments (
     amount REAL NOT NULL,
     paid_at TEXT NOT NULL
 );
+CREATE TABLE runs (
+    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cap INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    summary TEXT
+);
+CREATE TABLE todos (
+    run_id INTEGER NOT NULL,
+    number INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    status TEXT NOT NULL,
+    PRIMARY KEY (run_id, number)
+);
 """
 
 
@@ -91,7 +106,7 @@ def reset() -> None:
     with connect() as db:
         db.executescript(SCHEMA)
         db.executemany(
-            "INSERT INTO claims VALUES (?, ?, 'waiting', ?)",
+            "INSERT INTO claims VALUES (?, ?, 'waiting', 0, ?)",
             [
                 (claim["claim_id"], claim["customer_id"], json.dumps(claim))
                 for claim in load("claims.json")

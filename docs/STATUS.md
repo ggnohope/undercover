@@ -2,7 +2,7 @@
 
 The claims pilot from `docs/PLAN.md` is built. All six phases are done.
 
-The harness from `docs/PLAN_HARNESS.md` is being built. Phase 1 of 6 is done: the backend serves the policy wording and the claims manual by section (`list_sections`, `read_section`, `search_documents`) and records the sections the agent reads on a claim (`record_read`, shown in `get_claim` as `sections_read`). The new `reads` table needs `npm run reset` once on an existing database.
+The harness from `docs/PLAN_HARNESS.md` is being built. Phases 1 and 2 of 6 are done. The backend serves the policy wording and the claims manual by section (`list_sections`, `read_section`, `search_documents`) and records the sections the agent reads on a claim (`record_read`, shown in `get_claim` as `sections_read`). It stores runs and their to-do lists (`create_run`, `get_latest_run`, `write_todos`, `update_todo`, `finish_run`) and counts a claim's failures: `release_claim` puts a failed claim back in the queue, and refers it after a second failure. The new tables need `npm run reset` once on an existing database.
 
 ## Built
 

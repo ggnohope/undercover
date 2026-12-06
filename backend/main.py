@@ -20,6 +20,8 @@ HANDLERS = {handler["handler_id"]: handler for handler in db.load("handlers.json
 POLICY_WORDING = (db.DATA / "policy_wording.md").read_text(encoding="utf-8")
 INSTRUCTIONS = Path(__file__).parent / "instructions.md"
 APPROVAL_LIMIT: float = db.load("company.json")["payout_approval_limit"]
+# A claim the agent fails on this many times is referred to a handler.
+MAX_FAILURES = 2
 
 
 @asynccontextmanager
@@ -73,6 +75,16 @@ def set_status(database: sqlite3.Connection, claim_id: str, status: str) -> None
     )
 
 
+def add_step(database: sqlite3.Connection, claim_id: str, text: str) -> dict[str, Any]:
+    """Save one step on a claim."""
+    created_at = now()
+    cursor = database.execute(
+        "INSERT INTO steps (claim_id, text, created_at) VALUES (?, ?, ?)",
+        (claim_id, text, created_at),
+    )
+    return {"step_id": cursor.lastrowid, "text": text, "created_at": created_at}
+
+
 def pay(database: sqlite3.Connection, claim_id: str, amount: float) -> dict[str, Any]:
     """Record a payment for a claim."""
     payment = {"claim_id": claim_id, "amount": amount, "paid_at": now()}
@@ -122,7 +134,7 @@ def claim_record(database: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
     """Return one claim in full, with its status, decision, sign-off and payment."""
     row = find(
         database,
-        """SELECT c.data, c.status, cu.name FROM claims c
+        """SELECT c.data, c.status, c.failures, cu.name FROM claims c
         JOIN customers cu USING (customer_id) WHERE claim_id = ?""",
         claim_id,
     )
@@ -146,6 +158,7 @@ def claim_record(database: sqlite3.Connection, claim_id: str) -> dict[str, Any]:
     return {
         **json.loads(row["data"]),
         "status": row["status"],
+        "failures": row["failures"],
         "customer_name": row["name"],
         "decision": dict(decision) if decision else None,
         "sign_off": {
@@ -270,6 +283,51 @@ class DecisionInput(BaseModel):
     )
 
 
+def save_decision(
+    database: sqlite3.Connection, claim_id: str, decision: DecisionInput
+) -> None:
+    """Save the decision on a claim."""
+    database.execute(
+        "INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?)",
+        (
+            claim_id,
+            decision.decision,
+            decision.payout,
+            decision.reason,
+            decision.policy_section,
+            now(),
+        ),
+    )
+
+
+class ReleaseInput(BaseModel):
+    error: str = Field(min_length=1, description="What went wrong")
+
+
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+
+
+class RunInput(BaseModel):
+    cap: int = Field(ge=1, description="The most claims the run may work")
+
+
+class TodoInput(BaseModel):
+    content: str = Field(min_length=1, description="What there is to do")
+    status: TodoStatus
+
+
+class TodosInput(BaseModel):
+    todos: list[TodoInput] = Field(description="The whole to-do list, in order")
+
+
+class TodoStatusInput(BaseModel):
+    status: TodoStatus
+
+
+class FinishInput(BaseModel):
+    summary: str = Field(min_length=1, description="A short summary for the handlers")
+
+
 class PaymentInput(BaseModel):
     amount: float = Field(gt=0, description="The approved payout in US dollars")
 
@@ -293,12 +351,7 @@ def record_step(claim_id: str, step: StepInput) -> dict[str, Any]:
     """Record one step the agent took while working on a claim."""
     with db.connect() as database:
         claim_status(database, claim_id)
-        created_at = now()
-        cursor = database.execute(
-            "INSERT INTO steps (claim_id, text, created_at) VALUES (?, ?, ?)",
-            (claim_id, step.text, created_at),
-        )
-    return {"step_id": cursor.lastrowid, "text": step.text, "created_at": created_at}
+        return add_step(database, claim_id, step.text)
 
 
 @app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
@@ -345,17 +398,7 @@ def record_decision(claim_id: str, decision: DecisionInput) -> dict[str, Any]:
     with db.connect() as database:
         if claim_status(database, claim_id) != "in_progress":
             raise HTTPException(409, f"{claim_id} is not in progress")
-        database.execute(
-            "INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                claim_id,
-                decision.decision,
-                decision.payout,
-                decision.reason,
-                decision.policy_section,
-                now(),
-            ),
-        )
+        save_decision(database, claim_id, decision)
         set_status(database, claim_id, status)
     return {"claim_id": claim_id, "status": status, **decision.model_dump()}
 
@@ -405,3 +448,111 @@ def sign_off_claim(claim_id: str, sign_off: SignOffInput) -> dict[str, Any]:
         pay(database, claim_id, payout)
         set_status(database, claim_id, "decided")
         return claim_record(database, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/release", operation_id="release_claim")
+def release_claim(claim_id: str, release: ReleaseInput) -> dict[str, Any]:
+    """Put a failed claim back in the queue, or refer it after a second failure."""
+    error = release.error.rstrip(".")
+    with db.connect() as database:
+        if claim_status(database, claim_id) != "in_progress":
+            raise HTTPException(409, f"{claim_id} is not in progress")
+        database.execute(
+            "UPDATE claims SET failures = failures + 1 WHERE claim_id = ?",
+            (claim_id,),
+        )
+        failures = find(
+            database, "SELECT failures FROM claims WHERE claim_id = ?", claim_id
+        )["failures"]
+        if failures < MAX_FAILURES:
+            set_status(database, claim_id, "waiting")
+            add_step(database, claim_id, f"Failed: {error}. Back in the queue.")
+        else:
+            save_decision(
+                database,
+                claim_id,
+                DecisionInput(
+                    decision="refer",
+                    payout=0,
+                    reason=(
+                        "The agent failed on this claim twice, most recently with: "
+                        f"{error}. A handler needs to decide it."
+                    ),
+                    policy_section="None",
+                ),
+            )
+            set_status(database, claim_id, "decided")
+            add_step(database, claim_id, "Failed twice. Left for a handler.")
+        return claim_record(database, claim_id)
+
+
+def run_record(database: sqlite3.Connection, run_id: int) -> dict[str, Any]:
+    """Return a run with its to-do list, or raise 404."""
+    run = database.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    if run is None:
+        raise HTTPException(404, f"Run {run_id} was not found")
+    todos = database.execute(
+        "SELECT number, content, status FROM todos WHERE run_id = ? ORDER BY number",
+        (run_id,),
+    ).fetchall()
+    return {**dict(run), "todos": [dict(todo) for todo in todos]}
+
+
+@app.post("/api/runs", operation_id="create_run")
+def create_run(run: RunInput) -> dict[str, Any]:
+    """Start a run of the agent over the queue, capped at a number of claims."""
+    with db.connect() as database:
+        cursor = database.execute(
+            "INSERT INTO runs (cap, started_at) VALUES (?, ?)", (run.cap, now())
+        )
+        return run_record(database, cursor.lastrowid or 0)
+
+
+@app.get("/api/runs/latest", operation_id="get_latest_run")
+def get_latest_run() -> dict[str, Any] | None:
+    """Get the latest run with its to-do list, or null before the first run."""
+    with db.connect() as database:
+        latest = database.execute("SELECT max(run_id) FROM runs").fetchone()[0]
+        return None if latest is None else run_record(database, latest)
+
+
+@app.put("/api/runs/{run_id}/todos", operation_id="write_todos")
+def write_todos(run_id: int, todos: TodosInput) -> dict[str, Any]:
+    """Replace a run's to-do list."""
+    with db.connect() as database:
+        run_record(database, run_id)
+        database.execute("DELETE FROM todos WHERE run_id = ?", (run_id,))
+        database.executemany(
+            "INSERT INTO todos VALUES (?, ?, ?, ?)",
+            [
+                (run_id, number, todo.content, todo.status)
+                for number, todo in enumerate(todos.todos, start=1)
+            ],
+        )
+        return run_record(database, run_id)
+
+
+@app.post("/api/runs/{run_id}/todos/{number}", operation_id="update_todo")
+def update_todo(run_id: int, number: int, todo: TodoStatusInput) -> dict[str, Any]:
+    """Set the status of one item on a run's to-do list."""
+    with db.connect() as database:
+        cursor = database.execute(
+            "UPDATE todos SET status = ? WHERE run_id = ? AND number = ?",
+            (todo.status, run_id, number),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(404, f"Item {number} of run {run_id} was not found")
+        return run_record(database, run_id)
+
+
+@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int, finish: FinishInput) -> dict[str, Any]:
+    """Finish a run with a short summary for the handlers."""
+    with db.connect() as database:
+        if run_record(database, run_id)["finished_at"] is not None:
+            raise HTTPException(409, f"Run {run_id} is already finished")
+        database.execute(
+            "UPDATE runs SET finished_at = ?, summary = ? WHERE run_id = ?",
+            (now(), finish.summary, run_id),
+        )
+        return run_record(database, run_id)

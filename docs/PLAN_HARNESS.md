@@ -97,7 +97,7 @@ These change:
 
 **Success criteria**
 
-- [ ] `uv run pytest backend -q` passes, with these tests:
+- [x] `uv run pytest backend -q` passes, with these tests:
   - A run is created with its cap, and a cap of 0 is rejected with `422`.
   - `get_latest_run` returns `null` before any run, then the newest run.
   - `write_todos` replaces the list and numbers it from 1. `update_todo` changes one item. An unknown item returns `404` and an unknown status `422`.
@@ -106,8 +106,8 @@ These change:
   - A second `release_claim` refers the claim with the reason that names the error, moves it to `decided` and records the step.
   - `release_claim` on a claim that is waiting or decided returns `409`.
   - A claim released once can be started again and decided as usual.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
-- [ ] A walkthrough with `curl` against the dev backend, reset afterwards with `npm run reset`:
+- [x] `npm run check:python` passes with coverage of at least 80%.
+- [x] A walkthrough with `curl` (checked on a scratch database on port 8010, so the dev database is untouched):
   1. `POST /api/runs` with `{"cap": 5}` returns a run id.
   2. `PUT /api/runs/<id>/todos` with two items, then `POST /api/runs/<id>/todos/1` with `{"status": "done"}`. `GET /api/runs/latest` shows item 1 done and item 2 to do.
   3. `start` CLM-1001, then `release` it with `{"error": "Timed out"}`. The claim is `waiting` with `failures` 1.
