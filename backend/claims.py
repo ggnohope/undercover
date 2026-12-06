@@ -18,6 +18,7 @@ ReleaseOutcome = Literal["requeued", "referred", "already_decided"]
 
 # A claim the agent fails on this many times is referred to a handler.
 MAX_FAILURES = 2
+STOPPED_RUN = "The previous run stopped while working on this claim"
 
 
 @dataclass(frozen=True)
@@ -179,10 +180,45 @@ def sign_off(connection: Connection, claim_id: str, handler_id: str) -> None:
     record_payment(connection, claim_id, approved_payout(connection, claim_id))
 
 
+def settle(connection: Connection, claim_id: str) -> None:
+    """Pay an approval within the limit that the agent left unpaid."""
+    decision = store.decision(connection, claim_id)
+    if (
+        decision is not None
+        and decision["decision"] == "approve"
+        and status(connection, claim_id) == ClaimStatus.DECIDED
+        and store.payment(connection, claim_id) is None
+    ):
+        amount = from_cents(decision["payout_cents"])
+        record_payment(connection, claim_id, amount)
+        add_step(connection, claim_id, f"Paid {dollars(amount)}, left unpaid.")
+
+
+def finish(connection: Connection, claim_id: str) -> None:
+    """Close the agent's work on a claim once it stops: refer a claim it left
+    without a decision, and pay an approval it left unpaid."""
+    current = status(connection, claim_id)
+    if current == ClaimStatus.WAITING:
+        raise Conflict(f"{claim_id} is waiting, so it cannot be finished.")
+    if current == ClaimStatus.IN_PROGRESS:
+        reason = "The agent finished without a decision."
+        decide(connection, claim_id, Decision("refer", Decimal(0), reason, "None"))
+        add_step(connection, claim_id, "Referred: the agent left no decision.")
+    settle(connection, claim_id)
+
+
 def release(connection: Connection, claim_id: str, error: str) -> ReleaseOutcome:
-    """Count a failure of the agent on a claim in progress: put the claim back in
-    the queue, or refer it to a handler once it has failed too often."""
+    """Handle a failure of the agent on a claim. A claim in progress goes back in
+    the queue, or to a handler once it has failed too often. A claim already
+    decided keeps its decision, and an approval left unpaid is paid."""
     error = error.rstrip(".")
+    if status(connection, claim_id) in {
+        ClaimStatus.AWAITING_SIGN_OFF,
+        ClaimStatus.DECIDED,
+    }:
+        add_step(connection, claim_id, f"Failed after its decision: {error}.")
+        settle(connection, claim_id)
+        return "already_decided"
     require(connection, claim_id, ClaimStatus.IN_PROGRESS, "released")
     if store.add_failure(connection, claim_id) < MAX_FAILURES:
         move(
@@ -201,6 +237,24 @@ def release(connection: Connection, claim_id: str, error: str) -> ReleaseOutcome
     decide(connection, claim_id, Decision("refer", Decimal(0), reason, "None"))
     add_step(connection, claim_id, "Failed twice. Left for a handler.")
     return "referred"
+
+
+def release_stopped(connection: Connection) -> list[dict[str, str]]:
+    """Release every claim left in progress by a run that stopped, counting it as
+    a failure, and return where each claim now stands."""
+    released = []
+    for claim_id in store.claim_ids(connection, ClaimStatus.IN_PROGRESS):
+        release(connection, claim_id, STOPPED_RUN)
+        released.append({"claim_id": claim_id, "status": status(connection, claim_id)})
+    return released
+
+
+def data(connection: Connection, claim_id: str) -> dict[str, Any]:
+    """Return a claim as the customer submitted it."""
+    row = store.claim(connection, claim_id)
+    if row is None:
+        raise NotFound(f"{claim_id} was not found")
+    return json.loads(row["data"])
 
 
 def queue(connection: Connection) -> list[dict[str, Any]]:

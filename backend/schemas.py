@@ -147,7 +147,7 @@ class Claim(BaseModel):
     sections_read: list[SectionRead]
 
 
-class ClaimStarted(BaseModel):
+class ClaimState(BaseModel):
     claim_id: str
     status: ClaimStatus
 

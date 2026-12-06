@@ -47,6 +47,13 @@ def claim(connection: Connection, claim_id: str) -> Row | None:
     ).fetchone()
 
 
+def claim_ids(connection: Connection, status: str) -> list[str]:
+    rows = connection.execute(
+        "SELECT claim_id FROM claims WHERE status = ? ORDER BY claim_id", (status,)
+    ).fetchall()
+    return [row["claim_id"] for row in rows]
+
+
 def decision(connection: Connection, claim_id: str) -> Row | None:
     return connection.execute(
         """SELECT decision, payout_cents, reason, policy_section, decided_at
@@ -201,3 +208,18 @@ def set_todo_status(
         (status, run_id, number),
     )
     return cursor.rowcount == 1
+
+
+def run_claim_ids(connection: Connection, run_id: int) -> list[str]:
+    """Return the claims a run has started, in the order it started them."""
+    rows = connection.execute(
+        "SELECT claim_id FROM run_claims WHERE run_id = ? ORDER BY rowid", (run_id,)
+    ).fetchall()
+    return [row["claim_id"] for row in rows]
+
+
+def add_run_claim(connection: Connection, run_id: int, claim_id: str) -> None:
+    connection.execute(
+        "INSERT OR IGNORE INTO run_claims (run_id, claim_id) VALUES (?, ?)",
+        (run_id, claim_id),
+    )

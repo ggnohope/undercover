@@ -13,7 +13,7 @@ from backend import claims, db, documents, reference, runs
 from backend.errors import Conflict, NotFound
 from backend.schemas import (
     Claim,
-    ClaimStarted,
+    ClaimState,
     ClaimSummary,
     DecisionInput,
     DecisionRecorded,
@@ -146,7 +146,7 @@ def list_handlers() -> list[dict[str, Any]]:
 @app.post(
     "/api/claims/{claim_id}/start",
     operation_id="start_claim",
-    response_model=ClaimStarted,
+    response_model=ClaimState,
 )
 def start_claim(claim_id: str) -> dict[str, str]:
     """Mark a waiting claim as in progress before the agent works on it."""
@@ -233,11 +233,56 @@ def release_claim(claim_id: str, release: ReleaseInput) -> dict[str, Any]:
         return claims.claim(connection, claim_id)
 
 
+@app.post(
+    "/api/claims/{claim_id}/finish",
+    operation_id="finish_claim",
+    response_model=Claim,
+)
+def finish_claim(claim_id: str) -> dict[str, Any]:
+    """Close the agent's work on a claim: refer it if undecided, pay if unpaid."""
+    with db.transaction() as connection:
+        claims.finish(connection, claim_id)
+        return claims.claim(connection, claim_id)
+
+
+@app.post(
+    "/api/claims/release-stopped",
+    operation_id="release_stopped_claims",
+    response_model=list[ClaimState],
+)
+def release_stopped_claims() -> list[dict[str, str]]:
+    """Release every claim a stopped run left in progress, as a failure of each."""
+    with db.transaction() as connection:
+        return claims.release_stopped(connection)
+
+
 @app.post("/api/runs", operation_id="create_run", response_model=Run)
 def create_run(run: RunInput) -> dict[str, Any]:
     """Start a run of the agent over the queue, capped at a number of claims."""
     with db.transaction() as connection:
         return runs.create(connection, run.cap)
+
+
+@app.post(
+    "/api/runs/{run_id}/claims/{claim_id}",
+    operation_id="start_run_claim",
+    response_model=ClaimState,
+)
+def start_run_claim(run_id: int, claim_id: str) -> dict[str, str]:
+    """Start a waiting claim as part of a run, within the run's cap."""
+    with db.transaction() as connection:
+        runs.start_claim(connection, run_id, claim_id)
+    return {"claim_id": claim_id, "status": claims.ClaimStatus.IN_PROGRESS}
+
+
+@app.get(
+    "/api/runs/{run_id}/missed",
+    operation_id="list_missed_claims",
+)
+def list_missed_claims(run_id: int) -> list[str]:
+    """List the waiting claims a run should still work, within its cap."""
+    with db.connect() as connection:
+        return runs.missed(connection, run_id)
 
 
 @app.get("/api/runs/latest", operation_id="get_latest_run", response_model=Run | None)

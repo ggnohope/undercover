@@ -2,8 +2,8 @@
 
 from typing import Any, Literal
 
-from backend import store
-from backend.claims import now
+from backend import claims, store
+from backend.claims import ClaimStatus, now
 from backend.errors import Conflict, NotFound
 from backend.store import Connection
 
@@ -19,6 +19,38 @@ def run(connection: Connection, run_id: int) -> dict[str, Any]:
         **dict(row),
         "todos": [dict(todo) for todo in store.todos(connection, run_id)],
     }
+
+
+def open_run(connection: Connection, run_id: int) -> dict[str, Any]:
+    current = run(connection, run_id)
+    if current["finished_at"] is not None:
+        raise Conflict(f"Run {run_id} is finished.")
+    return current
+
+
+def start_claim(connection: Connection, run_id: int, claim_id: str) -> None:
+    """Start a waiting claim as part of a run, within the run's cap. A claim the
+    run already started, which went back in the queue, can be started again."""
+    cap = open_run(connection, run_id)["cap"]
+    worked = store.run_claim_ids(connection, run_id)
+    if claim_id not in worked and len(worked) >= cap:
+        raise Conflict(
+            f"The run is capped at {cap} claims and has worked "
+            f"{', '.join(worked)}, so {claim_id} stays in the queue."
+        )
+    claims.start(connection, claim_id)
+    store.add_run_claim(connection, run_id, claim_id)
+
+
+def missed(connection: Connection, run_id: int) -> list[str]:
+    """Return the waiting claims the run should still work: its own claims that
+    went back in the queue, and new ones while there is room in the cap."""
+    cap = run(connection, run_id)["cap"]
+    worked = store.run_claim_ids(connection, run_id)
+    waiting = store.claim_ids(connection, ClaimStatus.WAITING)
+    retries = [claim_id for claim_id in worked if claim_id in waiting]
+    new = [claim_id for claim_id in waiting if claim_id not in worked]
+    return retries + new[: max(cap - len(worked), 0)]
 
 
 def latest(connection: Connection) -> dict[str, Any] | None:

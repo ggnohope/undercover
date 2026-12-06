@@ -30,19 +30,10 @@ def test_a_second_failure_refers_the_claim(client):
     assert steps(client, "CLM-1001")[-1] == "Failed twice. Left for a handler."
 
 
-def test_only_a_claim_in_progress_is_released(client):
-    assert release(client, "CLM-1001").status_code == 409
-    client.post("/api/claims/CLM-1001/start")
-    client.post(
-        "/api/claims/CLM-1001/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reason": "Not covered.",
-            "policy_section": "9. General exclusions",
-        },
-    )
-    assert release(client, "CLM-1001").status_code == 409
+def test_a_waiting_claim_is_not_released(client):
+    response = release(client, "CLM-1001")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "CLM-1001 is waiting, so it cannot be released."
     assert release(client, "CLM-9999").status_code == 404
 
 
