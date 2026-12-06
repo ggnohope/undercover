@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from backend.claims import ClaimStatus, DecisionKind
+from backend.claims import ClaimStatus, DecisionKind, ReleaseOutcome
 from backend.money import Money
 from backend.runs import TodoStatus
 
@@ -150,6 +150,11 @@ class Claim(BaseModel):
 class ClaimState(BaseModel):
     claim_id: str
     status: ClaimStatus
+
+
+class Released(BaseModel):
+    outcome: ReleaseOutcome
+    claim: Claim
 
 
 class DecisionRecorded(BaseModel):

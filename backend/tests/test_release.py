@@ -8,7 +8,9 @@ def release(client, claim_id, error="Timed out."):
 
 def test_a_first_failure_puts_the_claim_back_in_the_queue(client):
     client.post("/api/claims/CLM-1001/start")
-    claim = release(client, "CLM-1001").json()
+    released = release(client, "CLM-1001").json()
+    assert released["outcome"] == "requeued"
+    claim = released["claim"]
     assert claim["status"] == "waiting"
     assert claim["failures"] == 1
     assert claim["decision"] is None
@@ -18,7 +20,9 @@ def test_a_first_failure_puts_the_claim_back_in_the_queue(client):
 def test_a_second_failure_refers_the_claim(client):
     for error in ["Timed out", "Provider error 502"]:
         client.post("/api/claims/CLM-1001/start")
-        claim = release(client, "CLM-1001", error).json()
+        released = release(client, "CLM-1001", error).json()
+    assert released["outcome"] == "referred"
+    claim = released["claim"]
     assert claim["status"] == "decided"
     assert claim["failures"] == 2
     assert claim["decision"]["decision"] == "refer"

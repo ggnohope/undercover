@@ -169,14 +169,11 @@ def latest_run_id(connection: Connection) -> int | None:
 
 def finish_run(
     connection: Connection, run_id: int, finished_at: str, summary: str
-) -> bool:
-    """Finish a run, and say whether it was still open."""
-    cursor = connection.execute(
-        """UPDATE runs SET finished_at = ?, summary = ?
-        WHERE run_id = ? AND finished_at IS NULL""",
+) -> None:
+    connection.execute(
+        "UPDATE runs SET finished_at = ?, summary = ? WHERE run_id = ?",
         (finished_at, summary, run_id),
     )
-    return cursor.rowcount == 1
 
 
 def todos(connection: Connection, run_id: int) -> list[Row]:

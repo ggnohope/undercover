@@ -79,7 +79,13 @@ def update_todo(
 
 
 def finish(connection: Connection, run_id: int, summary: str) -> dict[str, Any]:
-    run(connection, run_id)
-    if not store.finish_run(connection, run_id, now(), summary):
-        raise Conflict(f"Run {run_id} is already finished")
+    """Finish a run with its summary, unless it has missed a claim."""
+    open_run(connection, run_id)
+    left = missed(connection, run_id)
+    if left:
+        raise Conflict(
+            "Not finished. These claims are waiting within the cap: "
+            f"{', '.join(left)}. Work them, then finish."
+        )
+    store.finish_run(connection, run_id, now(), summary)
     return run(connection, run_id)

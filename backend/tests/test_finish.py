@@ -61,7 +61,9 @@ def test_a_waiting_claim_cannot_be_finished(client):
 
 def test_a_failure_after_the_decision_keeps_it_and_pays_it(client):
     decide(client, "CLM-1001", "approve", 420)
-    claim = release(client, "CLM-1001").json()
+    released = release(client, "CLM-1001").json()
+    assert released["outcome"] == "already_decided"
+    claim = released["claim"]
     assert claim["status"] == "decided"
     assert claim["failures"] == 0
     assert claim["payment"]["amount"] == 420

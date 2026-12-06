@@ -66,14 +66,3 @@ def test_unknown_todo_status_or_run(client):
         == 422
     )
     assert client.put("/api/runs/99/todos", json={"todos": TODOS}).status_code == 404
-
-
-def test_finish_a_run(client):
-    run_id = start_run(client)["run_id"]
-    run = client.post(
-        f"/api/runs/{run_id}/finish", json={"summary": "Five claims decided."}
-    ).json()
-    assert run["summary"] == "Five claims decided."
-    assert run["finished_at"]
-    again = client.post(f"/api/runs/{run_id}/finish", json={"summary": "Again."})
-    assert again.status_code == 409

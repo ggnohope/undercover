@@ -24,6 +24,17 @@ test("the to-do list fills in and is ticked off", async ({ page, request }) => {
     data: { status: "done" },
   });
   await expect(items.first()).toContainText("DoneCLM-1021: to work");
+  for (const claimId of ["CLM-1021", "CLM-1022", "CLM-1023"]) {
+    await request.post(`${path}/claims/${claimId}`);
+    await request.post(`/api/claims/${claimId}/decision`, {
+      data: {
+        decision: "decline",
+        payout: 0,
+        reason: "Not covered. The loss is excluded.",
+        policy_section: "9. General exclusions",
+      },
+    });
+  }
   await request.post(`${path}/finish`, {
     data: { summary: "One claim worked in the test." },
   });

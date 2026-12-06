@@ -25,6 +25,7 @@ from backend.schemas import (
     PaymentMade,
     Policy,
     ReadInput,
+    Released,
     ReleaseInput,
     Run,
     RunInput,
@@ -224,13 +225,13 @@ def sign_off_claim(claim_id: str, sign_off: SignOffInput) -> dict[str, Any]:
 @app.post(
     "/api/claims/{claim_id}/release",
     operation_id="release_claim",
-    response_model=Claim,
+    response_model=Released,
 )
 def release_claim(claim_id: str, release: ReleaseInput) -> dict[str, Any]:
-    """Put a failed claim back in the queue, or refer it after a second failure."""
+    """Handle a failure of the agent on a claim, and say what became of the claim."""
     with db.transaction() as connection:
-        claims.release(connection, claim_id, release.error)
-        return claims.claim(connection, claim_id)
+        outcome = claims.release(connection, claim_id, release.error)
+        return {"outcome": outcome, "claim": claims.claim(connection, claim_id)}
 
 
 @app.post(
@@ -290,6 +291,13 @@ def get_latest_run() -> dict[str, Any] | None:
     """Get the latest run with its to-do list, or null before the first run."""
     with db.connect() as connection:
         return runs.latest(connection)
+
+
+@app.get("/api/runs/{run_id}", operation_id="get_run", response_model=Run)
+def get_run(run_id: int) -> dict[str, Any]:
+    """Get a run with its to-do list and, once it is finished, its summary."""
+    with db.connect() as connection:
+        return runs.run(connection, run_id)
 
 
 @app.put("/api/runs/{run_id}/todos", operation_id="write_todos", response_model=Run)

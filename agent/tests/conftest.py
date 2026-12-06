@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from agent import main
+from agent.api import Backend
 from backend import db
 from backend.main import app
 
@@ -10,5 +10,10 @@ from backend.main import app
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "undercover.db"))
     db.reset()
-    monkeypatch.setattr(main, "backend", lambda: TestClient(app))
     return TestClient(app)
+
+
+@pytest.fixture
+def api(client):
+    """The agent's client for a fresh backend, served in process."""
+    return Backend(client)

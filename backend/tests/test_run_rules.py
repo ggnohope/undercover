@@ -60,12 +60,36 @@ def test_a_claim_back_in_the_queue_is_retried_within_the_cap(client):
     assert start(client, run_id, "CLM-1001").status_code == 200
 
 
-def test_a_finished_run_starts_nothing(client):
+def finish(client, run_id, summary="One claim declined."):
+    return client.post(f"/api/runs/{run_id}/finish", json={"summary": summary})
+
+
+def test_a_run_is_finished_once_it_has_missed_nothing(client):
     run_id = new_run(client, 1)
-    client.post(f"/api/runs/{run_id}/finish", json={"summary": "Nothing to do."})
-    response = start(client, run_id, "CLM-1001")
+    response = finish(client, run_id)
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Not finished. These claims are waiting within the cap: CLM-1001. "
+        "Work them, then finish."
+    )
+    start(client, run_id, "CLM-1001")
+    decline(client, "CLM-1001")
+    run = finish(client, run_id).json()
+    assert run["summary"] == "One claim declined."
+    assert run["finished_at"]
+    assert client.get(f"/api/runs/{run_id}").json() == run
+    assert client.get("/api/runs/99").status_code == 404
+
+
+def test_a_finished_run_starts_nothing_and_is_not_finished_again(client):
+    run_id = new_run(client, 1)
+    start(client, run_id, "CLM-1001")
+    decline(client, "CLM-1001")
+    finish(client, run_id)
+    response = start(client, run_id, "CLM-1002")
     assert response.status_code == 409
     assert response.json()["detail"] == f"Run {run_id} is finished."
+    assert finish(client, run_id, "Again.").status_code == 409
 
 
 def test_missed_claims(client):
