@@ -29,11 +29,11 @@ export default defineConfig(
       "max-depth": ["error", 4],
       "max-lines": [
         "error",
-        { max: 500, skipBlankLines: true, skipComments: true },
+        { max: 300, skipBlankLines: true, skipComments: true },
       ],
       "max-lines-per-function": [
         "error",
-        { max: 200, skipBlankLines: true, skipComments: true },
+        { max: 100, skipBlankLines: true, skipComments: true },
       ],
       "max-params": ["error", 5],
     },
