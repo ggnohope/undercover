@@ -1,6 +1,7 @@
 """Reference data that does not change while the backend runs: the plans, the
 handlers, the payout limit and the agent's instructions, each loaded once."""
 
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -27,9 +28,9 @@ def handlers() -> dict[str, dict[str, Any]]:
 
 
 @cache
-def approval_limit() -> float:
+def approval_limit() -> Decimal:
     """The largest payout that needs no handler's sign-off."""
-    return db.load("company.json")["payout_approval_limit"]
+    return Decimal(str(db.load("company.json")["payout_approval_limit"]))
 
 
 def instructions(name: str) -> str:

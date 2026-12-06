@@ -49,10 +49,10 @@ def test_a_pilot_database_is_brought_up_to_date_without_losing_a_row(
     assert query(path, "SELECT claim_id, status, failures FROM claims") == [
         ("CLM-1001", "decided", 0)
     ]
-    assert query(path, "SELECT decision, reason FROM decisions") == [
-        ("approve", "Covered.")
+    assert query(path, "SELECT decision, payout_cents, reason FROM decisions") == [
+        ("approve", 42000, "Covered.")
     ]
-    assert query(path, "SELECT count(*) FROM payments") == [(1,)]
+    assert query(path, "SELECT amount_cents FROM payments") == [(42000,)]
     assert query(path, "SELECT text FROM steps") == [("Read the claim",)]
     assert query(path, "SELECT count(*) FROM runs") == [(0,)]
 

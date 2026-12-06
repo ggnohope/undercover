@@ -31,7 +31,7 @@ def add_failure(connection: Connection, claim_id: str) -> int:
 
 def queue(connection: Connection) -> list[Row]:
     return connection.execute(
-        """SELECT c.data, c.status, c.failures, cu.name, d.decision, d.payout
+        """SELECT c.data, c.status, c.failures, cu.name, d.decision, d.payout_cents
         FROM claims c
         JOIN customers cu USING (customer_id)
         LEFT JOIN decisions d USING (claim_id)
@@ -49,7 +49,7 @@ def claim(connection: Connection, claim_id: str) -> Row | None:
 
 def decision(connection: Connection, claim_id: str) -> Row | None:
     return connection.execute(
-        """SELECT decision, payout, reason, policy_section, decided_at
+        """SELECT decision, payout_cents, reason, policy_section, decided_at
         FROM decisions WHERE claim_id = ?""",
         (claim_id,),
     ).fetchone()
@@ -58,9 +58,9 @@ def decision(connection: Connection, claim_id: str) -> Row | None:
 def insert_decision(connection: Connection, decision: dict[str, Any]) -> None:
     connection.execute(
         """INSERT INTO decisions
-        (claim_id, decision, payout, reason, policy_section, decided_at)
+        (claim_id, decision, payout_cents, reason, policy_section, decided_at)
         VALUES
-        (:claim_id, :decision, :payout, :reason, :policy_section, :decided_at)""",
+        (:claim_id, :decision, :payout_cents, :reason, :policy_section, :decided_at)""",
         decision,
     )
 
@@ -82,15 +82,16 @@ def insert_sign_off(
 
 def payment(connection: Connection, claim_id: str) -> Row | None:
     return connection.execute(
-        "SELECT amount, paid_at FROM payments WHERE claim_id = ?", (claim_id,)
+        "SELECT amount_cents, paid_at FROM payments WHERE claim_id = ?", (claim_id,)
     ).fetchone()
 
 
 def insert_payment(
-    connection: Connection, claim_id: str, amount: float, paid_at: str
+    connection: Connection, claim_id: str, amount_cents: int, paid_at: str
 ) -> None:
     connection.execute(
-        "INSERT INTO payments VALUES (?, ?, ?)", (claim_id, amount, paid_at)
+        "INSERT INTO payments (claim_id, amount_cents, paid_at) VALUES (?, ?, ?)",
+        (claim_id, amount_cents, paid_at),
     )
 
 

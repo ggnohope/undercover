@@ -5,9 +5,9 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from backend.claims import ClaimStatus, DecisionKind
+from backend.money import Money
 from backend.runs import TodoStatus
 
-Money = float
 DocumentName = Literal["policy_wording", "claims_manual"]
 
 

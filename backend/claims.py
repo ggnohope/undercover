@@ -2,14 +2,16 @@
 signed off, and what a failure of the agent means for it."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal
 
 from backend import documents, reference, store
 from backend.errors import Conflict, NotFound
-from backend.store import Connection
+from backend.money import dollars, from_cents, to_cents
+from backend.store import Connection, Row
 
 DecisionKind = Literal["approve", "decline", "refer"]
 ReleaseOutcome = Literal["requeued", "referred", "already_decided"]
@@ -21,7 +23,7 @@ MAX_FAILURES = 2
 @dataclass(frozen=True)
 class Decision:
     decision: DecisionKind
-    payout: float
+    payout: Decimal
     reason: str
     policy_section: str
 
@@ -46,11 +48,6 @@ TRANSITIONS: dict[ClaimStatus, frozenset[ClaimStatus]] = {
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
-
-
-def money(amount: float) -> str:
-    """Format an amount in US dollars, such as $1,250.00."""
-    return f"${amount:,.2f}"
 
 
 def status(connection: Connection, claim_id: str) -> ClaimStatus:
@@ -125,37 +122,45 @@ def decide(connection: Connection, claim_id: str, decision: Decision) -> ClaimSt
     )
     move(connection, claim_id, ClaimStatus.IN_PROGRESS, target, "decided")
     store.insert_decision(
-        connection, {"claim_id": claim_id, **asdict(decision), "decided_at": now()}
+        connection,
+        {
+            "claim_id": claim_id,
+            "decision": decision.decision,
+            "payout_cents": to_cents(decision.payout),
+            "reason": decision.reason,
+            "policy_section": decision.policy_section,
+            "decided_at": now(),
+        },
     )
     return target
 
 
-def approved_payout(connection: Connection, claim_id: str) -> float:
+def approved_payout(connection: Connection, claim_id: str) -> Decimal:
     decision = store.decision(connection, claim_id)
     if decision is None or decision["decision"] != "approve":
         raise Conflict(f"{claim_id} is not approved")
-    return decision["payout"]
+    return from_cents(decision["payout_cents"])
 
 
 def record_payment(
-    connection: Connection, claim_id: str, amount: float
+    connection: Connection, claim_id: str, amount: Decimal
 ) -> dict[str, Any]:
     paid_at = now()
-    store.insert_payment(connection, claim_id, amount, paid_at)
+    store.insert_payment(connection, claim_id, to_cents(amount), paid_at)
     return {"claim_id": claim_id, "amount": amount, "paid_at": paid_at}
 
 
-def pay(connection: Connection, claim_id: str, amount: float) -> dict[str, Any]:
+def pay(connection: Connection, claim_id: str, amount: Decimal) -> dict[str, Any]:
     """Pay an approved claim its payout, unless it needs a handler's sign-off."""
     status(connection, claim_id)
     payout = approved_payout(connection, claim_id)
     if store.payment(connection, claim_id):
         raise Conflict(f"{claim_id} is already paid")
-    if round(amount, 2) != round(payout, 2):
-        raise Conflict(f"The amount must be the approved payout of {money(payout)}")
+    if amount != payout:
+        raise Conflict(f"The amount must be the approved payout of {dollars(payout)}")
     limit = reference.approval_limit()
     if payout > limit:
-        raise Conflict(f"A payout over {money(limit)} needs a handler's sign-off.")
+        raise Conflict(f"A payout over {dollars(limit)} needs a handler's sign-off.")
     return record_payment(connection, claim_id, amount)
 
 
@@ -193,7 +198,7 @@ def release(connection: Connection, claim_id: str, error: str) -> ReleaseOutcome
         "The agent failed on this claim twice, most recently with: "
         f"{error}. A handler needs to decide it."
     )
-    decide(connection, claim_id, Decision("refer", 0, reason, "None"))
+    decide(connection, claim_id, Decision("refer", Decimal(0), reason, "None"))
     add_step(connection, claim_id, "Failed twice. Left for a handler.")
     return "referred"
 
@@ -213,11 +218,23 @@ def queue(connection: Connection) -> list[dict[str, Any]]:
                 "submitted_on": data["submitted_on"],
                 "status": row["status"],
                 "decision": row["decision"],
-                "payout": row["payout"],
+                "payout": None
+                if row["payout_cents"] is None
+                else from_cents(row["payout_cents"]),
                 "failures": row["failures"],
             }
         )
     return claims
+
+
+def decision_record(row: Row) -> dict[str, Any]:
+    return {
+        "decision": row["decision"],
+        "payout": from_cents(row["payout_cents"]),
+        "reason": row["reason"],
+        "policy_section": row["policy_section"],
+        "decided_at": row["decided_at"],
+    }
 
 
 def claim(connection: Connection, claim_id: str) -> dict[str, Any]:
@@ -234,14 +251,19 @@ def claim(connection: Connection, claim_id: str) -> dict[str, Any]:
         "status": row["status"],
         "failures": row["failures"],
         "customer_name": row["name"],
-        "decision": dict(decision) if decision else None,
+        "decision": decision_record(decision) if decision else None,
         "sign_off": {
             **dict(signed),
             "handler_name": reference.handlers()[signed["handler_id"]]["name"],
         }
         if signed
         else None,
-        "payment": dict(payment) if payment else None,
+        "payment": {
+            "amount": from_cents(payment["amount_cents"]),
+            "paid_at": payment["paid_at"],
+        }
+        if payment
+        else None,
         "sections_read": [
             {
                 **dict(read),
